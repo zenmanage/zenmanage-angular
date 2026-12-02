@@ -31,7 +31,7 @@ This package extends [`@zenmanage/sdk`](https://www.npmjs.com/package/@zenmanage
 npm install @zenmanage/angular @zenmanage/sdk
 ```
 
-Requires Angular 20 or newer (`@angular/core`, `@angular/common`, `@angular/router`), `rxjs` 7.8 or newer, and `@zenmanage/sdk` 3.5.1 or newer.
+Requires Angular 20 or newer (`@angular/core`, `@angular/common`, `@angular/router`), `rxjs` 7.8 or newer, and `@zenmanage/sdk` 4.0.0 or newer.
 
 ## Documentation
 
@@ -169,6 +169,18 @@ await flags.refresh();
 ```
 
 Evaluations wait for the first load, so they read from a warm cache. Every call takes an optional `{ context, defaults }` as its last argument.
+
+### Flag types
+
+The type of the default decides how a flag is read. Values aren't converted: a flag of another type reads as a safe value, not as your default. The default is for a flag that doesn't exist or can't be loaded.
+
+| You read a                                         | Flag of that type | Flag of any other type |
+| -------------------------------------------------- | ----------------- | ---------------------- |
+| boolean (`isEnabled`, `*zenmanageIfFlag`, a guard) | its value         | `false`                |
+| string (`getVariant`, `*zenmanageIfVariant`)       | its value         | `""`                   |
+| number                                             | its value         | `0`                    |
+
+`getValue`, `injectFlag`, and `getFlagValue` follow the same table. A boolean read of a number or string flag is `false` even when the default is `true`, and with `invert` it counts as off. The `Flag` object's own `asBool()` is different: it is `true` for every flag that isn't a boolean, so use `flag.isEnabled()` to ask whether a flag is on.
 
 State, as signals (and observables for `async` pipes):
 

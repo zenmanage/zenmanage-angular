@@ -16,9 +16,9 @@ import type {
   VariantResult,
   WidenFlagValue,
 } from './types';
+import { coerceFlagValue } from './coerce';
 import {
   ZenmanageFlagsService,
-  coerceFlagValue,
   describeContext,
   readSource,
   toError,
