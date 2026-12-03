@@ -1,16 +1,19 @@
 // @vitest-environment node
 import '@angular/compiler';
-import { Component, provideZonelessChangeDetection, type Type } from '@angular/core';
+import { Component, computed, provideZonelessChangeDetection, type Type } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideServerRendering, renderApplication } from '@angular/platform-server';
 import { Attribute, Context } from '@zenmanage/sdk';
 import { describe, expect, it } from 'vitest';
+import { buildBootstrapPayload } from '../src/lib/bootstrap';
 import { injectFlag, injectVariant } from '../src/lib/inject-flag';
 import { provideZenmanage } from '../src/lib/providers';
+import { getBootstrapPayload, getFlagValue } from '../src/lib/server';
 import type { ZenmanageAngularOptions } from '../src/lib/types';
 import { ZenmanageIfFlagDirective } from '../src/lib/zenmanage-if-flag.directive';
 import { ZenmanageIfVariantDirective } from '../src/lib/zenmanage-if-variant.directive';
 import { flag, installFakeApi } from './fakeApi';
+import { MISTYPED_FLAGS, MISTYPED_READS, MISTYPED_VALUES } from './mistyped';
 
 const SERVER_KEY = 'srv_test_server_key';
 
@@ -127,6 +130,41 @@ describe('rendering on a server', () => {
 
     expect(visibleText(html)).toBe('0|0|1');
     expect(transferred(html).flags).toEqual({ limit: [], theme: [], missing: [9] });
+  });
+
+  describe('flags read with a default of another type', () => {
+    @Component({ selector: 'app-root', template: `<p>{{ shown() }}</p>` })
+    class Mistyped {
+      private readonly reads = MISTYPED_READS.map(
+        ({ key, fallback }) => injectFlag(key, fallback).value
+      );
+      readonly shown = computed(() => JSON.stringify(this.reads.map((read) => read())));
+    }
+
+    const shown = JSON.stringify(MISTYPED_READS.map((read) => read.expected));
+
+    it('renders them as the server helpers read them', async () => {
+      installFakeApi(MISTYPED_FLAGS);
+      const input = { environmentToken: SERVER_KEY, enableUsageReporting: false };
+
+      const html = await render({}, Mistyped);
+      const values = await Promise.all(
+        MISTYPED_READS.map(({ key, fallback }) => getFlagValue({ ...input, key }, fallback))
+      );
+
+      expect(visibleText(html)).toBe(shown);
+      expect(JSON.stringify(values)).toBe(shown);
+      // The payload a browser can start from instead holds the flags' own values.
+      expect((await getBootstrapPayload(input)).flags).toEqual(MISTYPED_VALUES);
+    });
+
+    it('renders the same from those raw values when the API is unreachable', async () => {
+      installFakeApi([]).goOffline();
+
+      const html = await render({ bootstrap: buildBootstrapPayload(MISTYPED_VALUES) }, Mistyped);
+
+      expect(visibleText(html)).toBe(shown);
+    });
   });
 
   it('never puts the server key in the page', async () => {
