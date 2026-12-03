@@ -1,6 +1,7 @@
 import { DefaultsCollection, type Flag, type FlagManager, type FlagValue } from '@zenmanage/sdk';
 import { buildBootstrapPayload } from './bootstrap';
 import { createServerClient } from './client';
+import { coerceFlagValue } from './coerce';
 import type {
   BootstrapPayload,
   ServerBootstrapInput,
@@ -53,19 +54,7 @@ export async function getFlagValue<T extends FlagValue>(
   const hasOwnDefault = input.defaultValue !== undefined || input.defaults?.has(input.key) === true;
   const flag = await getServerFlag(hasOwnDefault ? input : { ...input, defaultValue: fallback });
 
-  if (typeof fallback === 'boolean') {
-    return flag.asBool() as WidenFlagValue<T>;
-  }
-
-  if (typeof fallback === 'number') {
-    return flag.asNumber() as WidenFlagValue<T>;
-  }
-
-  if (typeof fallback === 'string') {
-    return flag.asString() as WidenFlagValue<T>;
-  }
-
-  return flag.asJson() as WidenFlagValue<T>;
+  return coerceFlagValue(flag, fallback);
 }
 
 /** Evaluates flags on the server and packages them for the browser. Pass `keys` to send only some. */

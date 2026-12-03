@@ -54,7 +54,7 @@
     "@angular/common": "^20.0.0 || ^21.0.0 || ^22.0.0",
     "@angular/core": "^20.0.0 || ^21.0.0 || ^22.0.0",
     "@angular/router": "^20.0.0 || ^21.0.0 || ^22.0.0",
-    "@zenmanage/sdk": "^3.5.1",
+    "@zenmanage/sdk": "^4.0.0",
     "rxjs": "^7.8.0"
   },
   "dependencies": {
@@ -73,7 +73,7 @@
     "@typescript-eslint/eslint-plugin": "^6.20.0",
     "@typescript-eslint/parser": "^6.20.0",
     "@vitest/coverage-v8": "^1.6.0",
-    "@zenmanage/sdk": "^3.5.4",
+    "@zenmanage/sdk": "^4.0.0",
     "eslint": "^8.57.0",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-prettier": "^5.2.1",

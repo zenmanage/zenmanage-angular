@@ -38,7 +38,7 @@ async function resolveGuardDecision(
   } else {
     const flag = await flags.getFlag(options.key, options.defaultValue ?? false, evaluation);
 
-    allowed = flag.asBool();
+    allowed = flag.isEnabled();
   }
 
   if (options.invert) {

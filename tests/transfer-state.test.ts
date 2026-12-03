@@ -1,12 +1,15 @@
-import { TransferState, signal } from '@angular/core';
+import { Component, TransferState, signal } from '@angular/core';
 import { Attribute, Context } from '@zenmanage/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { buildBootstrapPayload } from '../src/lib/bootstrap';
 import { injectFlag, injectVariant } from '../src/lib/inject-flag';
 import { ZENMANAGE_STATE_KEY } from '../src/lib/tokens';
 import type { BootstrapPayload } from '../src/lib/types';
+import { ZenmanageIfFlagDirective } from '../src/lib/zenmanage-if-flag.directive';
+import { ZenmanageIfVariantDirective } from '../src/lib/zenmanage-if-variant.directive';
 import { flag, installFakeApi } from './fakeApi';
-import { mount, service, untilLoaded } from './helpers';
+import { configure, mount, render, service, text, until, untilLoaded } from './helpers';
+import { MISTYPED_FLAGS, MISTYPED_READS, MISTYPED_VALUES } from './mistyped';
 
 const rules = [{ clauses: [{ attribute: 'plan', operator: 'equal', value: 'pro' }], value: true }];
 
@@ -82,23 +85,97 @@ describe('starting from what the server rendered', () => {
     expect(result.isLoading()).toBe(false);
   });
 
-  it('ignores a server value of another type than the default', async () => {
+  it('reads a server value of another type than the default as the empty value of that type', () => {
     installFakeApi([flag('timeout', 2500)]);
 
     const { result } = mount(() => injectFlag('timeout', 'seconds'), {}, [transferred(fromServer)]);
 
-    // 1500 is a number and the default is a string, so it is not this flag's seed.
-    expect(result.value()).toBe('seconds');
-    expect(result.isLoading()).toBe(true);
+    // The server's value is a number and the default is a string, which the server reads as ''.
+    expect(result.value()).toBe('');
+    expect(result.isLoading()).toBe(false);
   });
 
-  it('treats an object and an array default as different kinds', () => {
-    installFakeApi([]);
+  it.each(['promo', 'mode', 'timeout', 'ui'])(
+    'reads the %s server value as an empty array through an array default, as the server does',
+    async (key) => {
+      installFakeApi([flag(key, 7)]);
 
-    const { result } = mount(() => injectFlag<number[]>('ui', []), {}, [transferred(fromServer)]);
+      const { fixture, result } = mount(() => injectFlag<number[]>(key, [9]), {}, [
+        transferred(fromServer),
+      ]);
+
+      expect(result.value()).toEqual([]);
+      expect(result.isLoading()).toBe(false);
+
+      await untilLoaded(fixture, result);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(result.flag()).not.toBeNull();
+      });
+      expect(result.value()).toEqual([]);
+    }
+  );
+
+  it('keeps that empty array when the rules never load', async () => {
+    installFakeApi([]).goOffline();
+
+    const { fixture, result } = mount(() => injectFlag<number[]>('ui', [9]), {}, [
+      transferred(fromServer),
+    ]);
+    await service().whenReady();
+    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(result.value()).toEqual([]);
   });
+
+  it('seeds an array default from a server array', () => {
+    installFakeApi([]);
+
+    const { result } = mount(() => injectFlag<number[]>('steps', [9]), {}, [
+      transferred(buildBootstrapPayload({ steps: [1, 2] })),
+    ]);
+
+    expect(result.value()).toEqual([1, 2]);
+  });
+
+  it('shows a server array through an object default, as the server returns it', () => {
+    installFakeApi([]);
+
+    const { result } = mount(() => injectFlag('steps', { theme: 'plain' }), {}, [
+      transferred(buildBootstrapPayload({ steps: [1, 2] })),
+    ]);
+
+    expect(result.value()).toEqual([1, 2]);
+    expect(result.isLoading()).toBe(false);
+  });
+
+  it('reads the value again when the type of a reactive default changes', () => {
+    installFakeApi([]);
+    const fallback = signal<boolean | number>(true);
+
+    const { fixture, result } = mount(() => injectFlag('timeout', fallback), {}, [
+      transferred(fromServer),
+    ]);
+    expect(result.value()).toBe(false);
+
+    fallback.set(9);
+    fixture.detectChanges();
+
+    expect(result.value()).toBe(1500);
+  });
+
+  it.each(['constructor', 'toString', 'hasOwnProperty'])(
+    'does not take a flag called %s from the prototype of the payload',
+    (key) => {
+      installFakeApi([]);
+
+      const { result } = mount(() => injectFlag(key, true), {}, [transferred(fromServer)]);
+
+      expect(result.value()).toBe(true);
+      expect(result.isLoading()).toBe(true);
+    }
+  );
 
   it('does not seed a flag the server did not read', async () => {
     installFakeApi([flag('other', true)]);
@@ -238,5 +315,79 @@ describe('starting from what the server rendered', () => {
 
     context.set(undefined);
     expect(service().defaults()?.get('mode')).toBe('stepper');
+  });
+});
+
+// prettier-ignore
+
+@Component({
+  imports: [ZenmanageIfFlagDirective, ZenmanageIfVariantDirective],
+  template: `
+    <span *zenmanageIfFlag="'limit'; default: true; else: off">on</span>
+    <ng-template #off><i>off</i></ng-template>
+    <span *zenmanageIfFlag="'limit'; default: true; invert: true">inverted</span>
+    <span *zenmanageIfVariant="'beta'; is: 'control'; else: other">control</span>
+    <ng-template #other><i>other</i></ng-template>
+  `,
+})
+class MistypedHost {}
+
+describe('starting from raw flag values of another type than the default', () => {
+  const bootstrap = buildBootstrapPayload(MISTYPED_VALUES);
+
+  it.each(MISTYPED_READS)(
+    'reads $name as the server does, before and after the rules load',
+    async ({ key, fallback, expected }) => {
+      installFakeApi(MISTYPED_FLAGS);
+
+      const { fixture, result } = mount(() => injectFlag(key, fallback), { bootstrap });
+
+      expect(result.value()).toEqual(expected);
+      expect(result.isLoading()).toBe(false);
+      expect(result.flag()).toBeNull();
+
+      await until(fixture, () => expect(result.flag()).not.toBeNull());
+      expect(result.value()).toEqual(expected);
+    }
+  );
+
+  it.each(MISTYPED_READS)(
+    'keeps reading $name that way when the rules never load',
+    async ({ key, fallback, expected }) => {
+      installFakeApi(MISTYPED_FLAGS).goOffline();
+
+      const { fixture, result } = mount(() => injectFlag(key, fallback), { bootstrap });
+      await until(fixture, () => expect(result.flag()).not.toBeNull());
+
+      expect(result.value()).toEqual(expected);
+      expect(result.isLoading()).toBe(false);
+    }
+  );
+
+  it('keeps it with preload off, when the rules never load', async () => {
+    installFakeApi(MISTYPED_FLAGS).goOffline();
+
+    const { fixture, result } = mount(() => injectFlag('limit', true), {
+      bootstrap,
+      preload: false,
+    });
+    expect(result.value()).toBe(false);
+    await until(fixture, () => expect(result.flag()).not.toBeNull());
+
+    expect(result.value()).toBe(false);
+  });
+
+  it('starts the directives from the same reading, and keeps it when the rules never load', async () => {
+    installFakeApi(MISTYPED_FLAGS).goOffline();
+    configure({ bootstrap });
+
+    const fixture = render(MistypedHost);
+    expect(text(fixture)).toBe('offinvertedother');
+
+    await service().whenReady();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text(fixture)).toBe('offinvertedother');
   });
 });

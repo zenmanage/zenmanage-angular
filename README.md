@@ -31,7 +31,7 @@ This package extends [`@zenmanage/sdk`](https://www.npmjs.com/package/@zenmanage
 npm install @zenmanage/angular @zenmanage/sdk
 ```
 
-Requires Angular 20 or newer (`@angular/core`, `@angular/common`, `@angular/router`), `rxjs` 7.8 or newer, and `@zenmanage/sdk` 3.5.1 or newer.
+Requires Angular 20 or newer (`@angular/core`, `@angular/common`, `@angular/router`), `rxjs` 7.8 or newer, and `@zenmanage/sdk` 4.0.0 or newer.
 
 ## Documentation
 
@@ -170,6 +170,20 @@ await flags.refresh();
 
 Evaluations wait for the first load, so they read from a warm cache. Every call takes an optional `{ context, defaults }` as its last argument.
 
+### Flag types
+
+The type of the default decides how a flag is read. Values aren't converted: a flag of another type reads as a safe value, not as your default. The default is for a flag that doesn't exist or can't be loaded.
+
+| You read a                                         | Flag of that type | Flag of any other type |
+| -------------------------------------------------- | ----------------- | ---------------------- |
+| boolean (`isEnabled`, `*zenmanageIfFlag`, a guard) | its value         | `false`                |
+| string (`getVariant`, `*zenmanageIfVariant`)       | its value         | `""`                   |
+| number                                             | its value         | `0`                    |
+| JSON object                                        | its value         | `{}`                   |
+| array                                              | its array         | `[]`                   |
+
+An array default always gives an array, so a JSON flag that holds an object reads as `[]` too. `getValue`, `injectFlag`, and `getFlagValue` follow the same table, and so does a value `injectFlag` starts from in a bootstrap payload. A boolean read of a number or string flag is `false` even when the default is `true`, and with `invert` it counts as off. The `Flag` object's own `asBool()` is different: it is `true` for every flag that isn't a boolean, so use `flag.isEnabled()` to ask whether a flag is on.
+
 State, as signals (and observables for `async` pipes):
 
 | Signal                                 | Meaning                                                               |
@@ -278,7 +292,7 @@ const checkout = injectBooleanFlag('new-checkout', false);
 
 ## Server-Side Rendering
 
-With Angular SSR the server evaluates flags while it renders, waits for them, and hands the values the page read to the browser through `TransferState`. The browser's first render matches the server HTML. See [docs/SSR.md](docs/SSR.md) for the setup.
+With Angular SSR the server evaluates flags while it renders, waits for them, and hands the values the page read to the browser through `TransferState`. The browser's first render matches the server HTML. A value in the payload of another type than the default reads as it does on the server, not as the default. See [docs/SSR.md](docs/SSR.md) for the setup.
 
 ```ts
 // app.config.server.ts: a server key (srv_...), from the environment

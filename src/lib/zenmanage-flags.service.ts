@@ -27,6 +27,7 @@ import {
   defaultsFromBootstrapPayload,
   parseBootstrapPayload,
 } from './bootstrap';
+import { coerceFlagValue } from './coerce';
 import { describeDefaults, mergeDefaults } from './defaults';
 import { registerInternals } from './internal';
 import { ZENMANAGE_CLIENT, ZENMANAGE_OPTIONS, ZENMANAGE_STATE_KEY } from './tokens';
@@ -36,7 +37,6 @@ import type {
   FlagResolutionResult,
   MaybeSource,
   RuntimeBootstrapOptions,
-  WidenFlagValue,
 } from './types';
 
 interface LoadState {
@@ -58,23 +58,6 @@ export function readSource<T>(source: MaybeSource<T>): T {
 
 export function describeContext(context: Context | undefined): string {
   return context === undefined ? '' : JSON.stringify(context);
-}
-
-/** Reads a flag as the type of `fallback`: a boolean, number or string, or a JSON object or array. */
-export function coerceFlagValue<T extends FlagValue>(flag: Flag, fallback: T): WidenFlagValue<T> {
-  if (typeof fallback === 'boolean') {
-    return flag.asBool() as WidenFlagValue<T>;
-  }
-
-  if (typeof fallback === 'number') {
-    return flag.asNumber() as WidenFlagValue<T>;
-  }
-
-  if (typeof fallback === 'string') {
-    return flag.asString() as WidenFlagValue<T>;
-  }
-
-  return flag.asJson() as WidenFlagValue<T>;
 }
 
 /**
@@ -281,12 +264,16 @@ export class ZenmanageFlagsService {
     return (await this.evaluate(key, defaultValue, options)).flag;
   }
 
+  /**
+   * `true` only for a boolean flag that is on. A flag of another type is `false`, whatever
+   * `defaultValue` says: the default is for a flag that doesn't exist.
+   */
   async isEnabled(
     key: string,
     defaultValue = false,
     options?: FlagEvaluationOptions
   ): Promise<boolean> {
-    return (await this.getFlag(key, defaultValue, options)).asBool();
+    return (await this.getFlag(key, defaultValue, options)).isEnabled();
   }
 
   async getVariant(

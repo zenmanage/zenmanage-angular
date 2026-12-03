@@ -104,6 +104,25 @@ describe('server helpers', () => {
       await expect(getFlagValue({ ...base, key: 'list' }, [] as number[])).resolves.toEqual([1, 2]);
     });
 
+    it('returns the zero value, not a converted one, for a flag of another type', async () => {
+      installFakeApi([flag('on', true), flag('zero', 0), flag('numeric', '42')]);
+
+      await expect(getFlagValue({ ...base, key: 'zero' }, true)).resolves.toBe(false);
+      await expect(getFlagValue({ ...base, key: 'numeric' }, true)).resolves.toBe(false);
+      await expect(getFlagValue({ ...base, key: 'on' }, 'fallback')).resolves.toBe('');
+      await expect(getFlagValue({ ...base, key: 'zero' }, 'fallback')).resolves.toBe('');
+      await expect(getFlagValue({ ...base, key: 'on' }, 7)).resolves.toBe(0);
+      await expect(getFlagValue({ ...base, key: 'numeric' }, 7)).resolves.toBe(0);
+    });
+
+    it('returns an empty array for an array fallback on a flag that holds no array', async () => {
+      installFakeApi([flag('limit', 7), flag('theme', { color: 'teal' })]);
+
+      await expect(getFlagValue({ ...base, key: 'limit' }, [9])).resolves.toEqual([]);
+      await expect(getFlagValue({ ...base, key: 'theme' }, [9])).resolves.toEqual([]);
+      await expect(getFlagValue({ ...base, key: 'missing' }, [9])).resolves.toEqual([9]);
+    });
+
     it('uses the fallback as the default for a flag that does not exist', async () => {
       installFakeApi([]);
 

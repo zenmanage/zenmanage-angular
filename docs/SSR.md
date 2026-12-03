@@ -53,6 +53,12 @@ Then use `injectFlag`, the directives, and the guards in any component, as in a 
 
 Only flags read through `injectFlag` (and the directives, which use it) travel to the browser. A flag a route guard or a `ZenmanageFlagsService` call read isn't part of the payload, so the browser evaluates it itself.
 
+## Values of another type than the default
+
+A payload built by `getBootstrapPayload` holds the flags' own values, so a value in it can have another type than the default that reads it. The browser reads it as the server does, as `false`, `0`, `""`, `{}`, or `[]`, and not as your default. With a number flag, `injectFlag(key, true)` is `false` on the first render, and stays `false` if the rules never load. A JSON array read through an object default stays an array, and an array default always gives an array. A key the payload doesn't hold starts from your default.
+
+The payload `TransferState` carries holds one value for each key: what the server read. Read a flag as one type across a page, or the other reads start from an empty value.
+
 ## The user context
 
 To evaluate for the signed-in user on the server, pass a `context` to the server's `provideZenmanage`. The payload leaves the context out by default, since it can carry personal data. The browser needs its own context for the same user. Either build it again from the session, or send the server's:
