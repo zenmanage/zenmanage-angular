@@ -1,6 +1,6 @@
 // @vitest-environment node
 import '@angular/compiler';
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, type Type } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideServerRendering, renderApplication } from '@angular/platform-server';
 import { Attribute, Context } from '@zenmanage/sdk';
@@ -34,11 +34,14 @@ class Page {
   readonly missing = injectFlag('missing', 'fallback').value;
 }
 
-async function render(options: Partial<ZenmanageAngularOptions> = {}): Promise<string> {
+async function render(
+  options: Partial<ZenmanageAngularOptions> = {},
+  page: Type<unknown> = Page
+): Promise<string> {
   return renderApplication(
     (context) =>
       bootstrapApplication(
-        Page,
+        page,
         {
           providers: [
             provideZonelessChangeDetection(),
@@ -105,6 +108,25 @@ describe('rendering on a server', () => {
       checkout: 'stepper',
     });
     expect(payload.context).toBeUndefined();
+  });
+
+  it('renders an array default as an array, and transfers it as one', async () => {
+    installFakeApi([flag('limit', 7), flag('theme', { color: 'teal' })]);
+
+    @Component({
+      selector: 'app-root',
+      template: `<p>{{ limit().length }}|{{ theme().length }}|{{ missing().length }}</p>`,
+    })
+    class Lists {
+      readonly limit = injectFlag<number[]>('limit', [9]).value;
+      readonly theme = injectFlag<number[]>('theme', [9]).value;
+      readonly missing = injectFlag<number[]>('missing', [9]).value;
+    }
+
+    const html = await render({}, Lists);
+
+    expect(visibleText(html)).toBe('0|0|1');
+    expect(transferred(html).flags).toEqual({ limit: [], theme: [], missing: [9] });
   });
 
   it('never puts the server key in the page', async () => {

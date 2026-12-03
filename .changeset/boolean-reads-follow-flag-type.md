@@ -15,6 +15,8 @@ A boolean read is `true` only for a boolean flag that is on. This covers `isEnab
 | `true`     | number                  | `1`      | `0`     |
 | `"42"`     | number                  | `42`     | `0`     |
 
+An array default now always gives an array from `getValue()`, `injectFlag`, `injectConfig`, and `getFlagValue`. A flag that holds no array reads as `[]`, where it used to give `{}` or the flag's JSON object. A server value of another shape starts an array default at `[]` too, so the browser matches the server.
+
 **Check this before upgrading.**
 
 - A string or number flag that you read as a boolean switches from on to off if its value was not empty or zero. With `invert`, it switches the other way.

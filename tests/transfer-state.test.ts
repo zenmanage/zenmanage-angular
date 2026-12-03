@@ -92,12 +92,59 @@ describe('starting from what the server rendered', () => {
     expect(result.isLoading()).toBe(true);
   });
 
-  it('treats an object and an array default as different kinds', () => {
-    installFakeApi([]);
+  it.each(['promo', 'mode', 'timeout', 'ui'])(
+    'reads the %s server value as an empty array through an array default, as the server does',
+    async (key) => {
+      installFakeApi([flag(key, 7)]);
 
-    const { result } = mount(() => injectFlag<number[]>('ui', []), {}, [transferred(fromServer)]);
+      const { fixture, result } = mount(() => injectFlag<number[]>(key, [9]), {}, [
+        transferred(fromServer),
+      ]);
+
+      expect(result.value()).toEqual([]);
+      expect(result.isLoading()).toBe(false);
+
+      await untilLoaded(fixture, result);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(result.flag()).not.toBeNull();
+      });
+      expect(result.value()).toEqual([]);
+    }
+  );
+
+  it('keeps that empty array when the rules never load', async () => {
+    installFakeApi([]).goOffline();
+
+    const { fixture, result } = mount(() => injectFlag<number[]>('ui', [9]), {}, [
+      transferred(fromServer),
+    ]);
+    await service().whenReady();
+    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(result.value()).toEqual([]);
+  });
+
+  it('seeds an array default from a server array', () => {
+    installFakeApi([]);
+
+    const { result } = mount(() => injectFlag<number[]>('steps', [9]), {}, [
+      transferred(buildBootstrapPayload({ steps: [1, 2] })),
+    ]);
+
+    expect(result.value()).toEqual([1, 2]);
+  });
+
+  it('does not seed an object default from a server array', () => {
+    installFakeApi([]);
+
+    const { result } = mount(() => injectFlag('steps', { theme: 'plain' }), {}, [
+      transferred(buildBootstrapPayload({ steps: [1, 2] })),
+    ]);
+
+    expect(result.value()).toEqual({ theme: 'plain' });
+    expect(result.isLoading()).toBe(true);
   });
 
   it('does not seed a flag the server did not read', async () => {

@@ -179,8 +179,10 @@ The type of the default decides how a flag is read. Values aren't converted: a f
 | boolean (`isEnabled`, `*zenmanageIfFlag`, a guard) | its value         | `false`                |
 | string (`getVariant`, `*zenmanageIfVariant`)       | its value         | `""`                   |
 | number                                             | its value         | `0`                    |
+| JSON object                                        | its value         | `{}`                   |
+| array                                              | its array         | `[]`                   |
 
-`getValue`, `injectFlag`, and `getFlagValue` follow the same table. A boolean read of a number or string flag is `false` even when the default is `true`, and with `invert` it counts as off. The `Flag` object's own `asBool()` is different: it is `true` for every flag that isn't a boolean, so use `flag.isEnabled()` to ask whether a flag is on.
+An array default always gives an array, so a JSON flag that holds an object reads as `[]` too. `getValue`, `injectFlag`, and `getFlagValue` follow the same table. A boolean read of a number or string flag is `false` even when the default is `true`, and with `invert` it counts as off. The `Flag` object's own `asBool()` is different: it is `true` for every flag that isn't a boolean, so use `flag.isEnabled()` to ask whether a flag is on.
 
 State, as signals (and observables for `async` pipes):
 

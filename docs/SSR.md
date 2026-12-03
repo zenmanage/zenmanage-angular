@@ -14,6 +14,8 @@ Keys:
 - The browser needs a client key (`cli_...`).
 - `@zenmanage/sdk` refuses the wrong one in each place. A `srv_` key must never reach the browser.
 
+An array default always gives an array. A value in the payload that isn't one, which a payload built by `getBootstrapPayload` can hold, starts that read at `[]`, as the server read it.
+
 On a server `provideZenmanage` shares one client per configuration, so a request reuses the rules the one before it fetched. Rules are cached for 60 seconds unless you set `cacheTtl`.
 
 ## Setup

@@ -87,6 +87,36 @@ describe('reading a flag as a different string or number type', () => {
   });
 });
 
+describe('reading a flag with an array default', () => {
+  const flags = [
+    flag('on', true),
+    flag('limit', 7),
+    flag('mode', 'one-page'),
+    flag('theme', { color: 'teal' }),
+    flag('steps', [1, 2]),
+  ];
+  const keys = ['on', 'limit', 'mode', 'theme', 'steps', 'missing'];
+  const expected = [[], [], [], [], [1, 2], [9]];
+
+  it('gives getValue an array, whatever the flag holds', async () => {
+    installFakeApi(flags);
+    configure();
+    const values = await Promise.all(
+      keys.map(async (key) => (await service().getValue<number[]>(key, [9])).value)
+    );
+
+    expect(values).toEqual(expected);
+  });
+
+  it('gives injectFlag an array, whatever the flag holds', async () => {
+    installFakeApi(flags);
+    const { fixture, result } = mount(() => keys.map((key) => injectFlag<number[]>(key, [9])));
+    await untilLoaded(fixture, ...result);
+
+    expect(result.map((state) => state.value())).toEqual(expected);
+  });
+});
+
 // prettier-ignore
 
 @Component({

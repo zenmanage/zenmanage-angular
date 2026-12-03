@@ -16,7 +16,7 @@ import type {
   VariantResult,
   WidenFlagValue,
 } from './types';
-import { coerceFlagValue } from './coerce';
+import { asDefaultShape, coerceFlagValue } from './coerce';
 import {
   ZenmanageFlagsService,
   describeContext,
@@ -141,14 +141,21 @@ export function injectFlag<T extends FlagValue>(
   // HTML. If the rules never load (`live` is empty), the server's value stays. It applies only
   // to the manager it was evaluated for, and not to a context of this call's own.
   const seed = computed(() => {
-    const candidate = service.bootstrap?.flags[currentKey()];
+    const transferred = service.bootstrap?.flags[currentKey()];
 
     if (
-      candidate === undefined ||
-      !sameKind(candidate, currentDefault()) ||
+      transferred === undefined ||
       service.manager() !== seedManager ||
       currentContext() !== undefined
     ) {
+      return undefined;
+    }
+
+    // A payload built from the flags' own values can hold anything under a key read with an
+    // array default. The server read that as `[]`, so the browser starts from `[]` too.
+    const candidate = asDefaultShape(transferred, currentDefault());
+
+    if (!sameKind(candidate, currentDefault())) {
       return undefined;
     }
 
