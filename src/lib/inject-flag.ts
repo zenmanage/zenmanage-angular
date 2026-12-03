@@ -16,7 +16,7 @@ import type {
   VariantResult,
   WidenFlagValue,
 } from './types';
-import { asDefaultShape, coerceFlagValue } from './coerce';
+import { coerceFlagValue, coercePayloadValue } from './coerce';
 import {
   ZenmanageFlagsService,
   describeContext,
@@ -31,18 +31,6 @@ interface Resolution<T> {
   flag: Flag | null;
   value: T;
   error: Error | null;
-}
-
-function sameKind(candidate: FlagValue, fallback: FlagValue): boolean {
-  if (typeof fallback === 'object') {
-    return (
-      typeof candidate === 'object' &&
-      candidate !== null &&
-      Array.isArray(candidate) === Array.isArray(fallback)
-    );
-  }
-
-  return typeof candidate === typeof fallback;
 }
 
 /**
@@ -135,27 +123,23 @@ export function injectFlag<T extends FlagValue>(
       : null;
   });
 
-  // What the server evaluated for this key, while it's the best answer there is: the server's
-  // value, until the browser's rules have loaded and its own evaluation replaces it. Without it
-  // the browser would render the default first and swap, which doesn't match the server's
-  // HTML. If the rules never load (`live` is empty), the server's value stays. It applies only
-  // to the manager it was evaluated for, and not to a context of this call's own.
+  // The payload's value for this key, while it's the best answer there is: what the server read,
+  // until the browser's rules have loaded and its own evaluation replaces it. Without it the
+  // browser would render the default first and swap, which doesn't match the server's HTML. If
+  // the rules never load (`live` is empty), it stays. It applies only to the manager the payload
+  // was evaluated for, and not to a context of this call's own.
   const seed = computed(() => {
-    const transferred = service.bootstrap?.flags[currentKey()];
+    const flags = service.bootstrap?.flags;
+    const seededKey = currentKey();
 
     if (
-      transferred === undefined ||
+      flags === undefined ||
+      // A key the payload doesn't hold, even one every object inherits, such as `constructor`.
+      !Object.prototype.hasOwnProperty.call(flags, seededKey) ||
+      flags[seededKey] === undefined ||
       service.manager() !== seedManager ||
       currentContext() !== undefined
     ) {
-      return undefined;
-    }
-
-    // A payload built from the flags' own values can hold anything under a key read with an
-    // array default. The server read that as `[]`, so the browser starts from `[]` too.
-    const candidate = asDefaultShape(transferred, currentDefault());
-
-    if (!sameKind(candidate, currentDefault())) {
       return undefined;
     }
 
@@ -164,14 +148,16 @@ export function injectFlag<T extends FlagValue>(
     // environment that really has no flags that is harmless: the server answered from the default.
     const loaded = live();
     const rulesLoaded = loaded !== null && loaded.size > 0;
-    return rulesLoaded && settled() !== null ? undefined : candidate;
+    return rulesLoaded && settled() !== null
+      ? undefined
+      : coercePayloadValue(flags[seededKey], currentDefault());
   });
 
   const value = computed<WidenFlagValue<T>>(() => {
     const seeded = seed();
 
     if (seeded !== undefined) {
-      return seeded as WidenFlagValue<T>;
+      return seeded;
     }
 
     const result = settled();
