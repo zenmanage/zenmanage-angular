@@ -13,8 +13,8 @@ jobs:
 
     strategy:
       matrix:
-        # Angular 20, the oldest this package supports, needs Node 20.19 or newer.
-        node-version: [20.x, 22.x, 24.x]
+        # Node 22 is the oldest this package supports.
+        node-version: [22.x, 24.x]
 
     steps:
       - name: Checkout code
