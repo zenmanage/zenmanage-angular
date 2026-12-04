@@ -17,11 +17,30 @@ updates:
           - '@angular/*'
           - 'ng-packagr'
           - 'zone.js'
+      # Vitest and its coverage provider have to be the same version.
+      vitest:
+        patterns:
+          - 'vitest'
+          - '@vitest/*'
     ignore:
       - dependency-name: '@angular/*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'ng-packagr'
         update-types: ['version-update:semver-major']
+      # Angular 20 needs zone.js 0.15 and a TypeScript older than 6. Lift these when the
+      # oldest Angular this package supports accepts newer ones.
+      - dependency-name: 'zone.js'
+        versions: ['>=0.16']
+      - dependency-name: 'typescript'
+        versions: ['>=6']
+      # CI still tests on Node 20, which Vitest 5 and jsdom 30 no longer support. Lift these
+      # when Node 20 leaves the CI matrix.
+      - dependency-name: 'vitest'
+        versions: ['>=5']
+      - dependency-name: '@vitest/*'
+        versions: ['>=5']
+      - dependency-name: 'jsdom'
+        versions: ['>=30']
 
   # The smoke app runs the built package. The CI matrix installs the Angular versions it checks
   # (20, the oldest this package supports, and the latest) itself, so only security fixes and
@@ -33,6 +52,12 @@ updates:
     ignore:
       - dependency-name: '@angular/*'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      # CI builds this app with Angular 20 too, which needs zone.js 0.15.
+      - dependency-name: 'zone.js'
+        versions: ['>=0.16']
+      # The latest Angular compiler needs TypeScript 6.0. Raise this when it accepts a newer one.
+      - dependency-name: 'typescript'
+        versions: ['>=6.1']
 
   - package-ecosystem: 'github-actions'
     directory: '/'
