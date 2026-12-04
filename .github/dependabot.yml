@@ -33,14 +33,10 @@ updates:
         versions: ['>=0.16']
       - dependency-name: 'typescript'
         versions: ['>=6']
-      # CI still tests on Node 20, which Vitest 5 and jsdom 30 no longer support. Lift these
-      # when Node 20 leaves the CI matrix.
-      - dependency-name: 'vitest'
-        versions: ['>=5']
-      - dependency-name: '@vitest/*'
-        versions: ['>=5']
-      - dependency-name: 'jsdom'
-        versions: ['>=30']
+      # The Node types follow the oldest Node this package supports (22). Raise this when
+      # that minimum moves.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
 
   # The smoke app runs the built package. The CI matrix installs the Angular versions it checks
   # (20, the oldest this package supports, and the latest) itself, so only security fixes and

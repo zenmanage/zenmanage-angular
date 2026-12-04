@@ -9,6 +9,10 @@ npm install
 npm run validate
 ```
 
+Development needs Node 22.13 or newer. The test and build tools require it. The published package declares Node 22.12 or newer, the oldest Node 22 that Angular 20 runs on.
+
+Lockfile: generate it with npm 10 (what Node 22 ships). A lockfile written by npm 11 can fail `npm ci` on npm 10.
+
 ## Branching
 
 - Create feature branches from `main`
