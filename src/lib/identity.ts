@@ -6,4 +6,4 @@ export const CLIENT_AGENT = 'zenmanage-angular';
  * bundle `package.json`, so `scripts/sync-version.mjs` keeps this in step with it (the
  * `version-packages` script runs it, and a unit test fails when they differ).
  */
-export const PACKAGE_VERSION = '1.0.0';
+export const PACKAGE_VERSION = '2.0.0';
