@@ -31,7 +31,7 @@ This package extends [`@zenmanage/sdk`](https://www.npmjs.com/package/@zenmanage
 npm install @zenmanage/angular @zenmanage/sdk
 ```
 
-Requires Node.js 22.12 or newer, Angular 20 or newer (`@angular/core`, `@angular/common`, `@angular/router`), `rxjs` 7.8 or newer, and `@zenmanage/sdk` 4.0.0 or newer.
+Requires Node.js 22.12 or newer, Angular 20 or newer (`@angular/core`, `@angular/common`, `@angular/router`), `rxjs` 7.8 or newer, and `@zenmanage/sdk` 4 or 5.
 
 ## Documentation
 
