@@ -1,5 +1,15 @@
 # @zenmanage/angular
 
+## 2.1.0
+
+### Minor Changes
+
+- Moved the development tools to new major versions: Vitest and `@vitest/coverage-v8` (4.1.12 to 5.1.2), ESLint (8.57.1 to 10.16.0, with the lint rules now in the flat `eslint.config.js`) and `eslint-config-prettier` (9.1.2 to 10.1.9). This adds the development dependencies `@eslint/js` 10.0.1 and `globals` 17.15.0. These updates don't change the code or what you install.
+
+### Patch Changes
+
+- Updated the development dependency `@changesets/cli` (3.0.3 to 3.1.0). This also clears a medium `glob` advisory in the development tree.
+
 ## 2.0.0
 
 ### Major Changes
