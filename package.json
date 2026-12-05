@@ -1,6 +1,6 @@
 {
   "name": "@zenmanage/angular",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Angular service, signals, structural directives, route guards and SSR support for Zenmanage feature flags",
   "keywords": [
     "angular",
