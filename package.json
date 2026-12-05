@@ -75,7 +75,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "@zenmanage/sdk": "^4.0.0 || ^5.0.0",
     "eslint": "^8.57.0",
-    "eslint-config-prettier": "^9.1.0",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-prettier": "^5.2.1",
     "jsdom": "^29.1.1",
     "ng-packagr": "^20.0.0",
