@@ -126,7 +126,7 @@ provideZenmanage({
 | `environmentToken` | The environment's key. Required unless you pass a `client`.                                               |
 | `client`           | An existing `Zenmanage` client. The token and client options are then ignored.                            |
 | `context`          | Base context for every evaluation. A signal or function re-evaluates every flag when its content changes. |
-| `defaults`         | Fallback values. A signal or function works here too.                                                     |
+| `defaults`         | Fallback values. A signal or function works here too. See [Defaults](#defaults).                          |
 | `preload`          | Load every flag at startup. Turn it off and the first evaluation loads the rules instead.                 |
 | `onError`          | Called when the rules can't be loaded or refreshed.                                                       |
 | `transferState`    | Transfer the flags the server read to the browser (default: `true`).                                      |
@@ -151,7 +151,7 @@ await flag.refresh(); // re-fetch the rules; value() updates once it lands
 ```
 
 - `injectFlag(key, default)` reads a boolean, string, number, or JSON value, as the type of `default`. An object or array default makes it a JSON flag.
-- `injectBooleanFlag(key, default = false)`, `injectVariant(key, default = 'control')` (read `.variant()`), and `injectConfig(key, default)` are shorthands.
+- `injectBooleanFlag(key, default?)`, `injectVariant(key, default?)` (read `.variant()`), and `injectConfig(key, default)` are shorthands. Without a default the first two use the provider's [`defaults`](#defaults) entry for the key, else `false` or `'control'`. `injectConfig` always needs one.
 - `key`, `default`, and `options.context` accept a signal or a function. Change one and the flag re-evaluates.
 - Pass `{ context }` as the third argument to evaluate one flag for another context.
 
@@ -163,12 +163,12 @@ A result only counts for the key, context, and rules that produced it. Switch th
 const flags = inject(ZenmanageFlagsService);
 
 const enabled = await flags.isEnabled('new-dashboard', false);
-const variant = await flags.getVariant('checkout-flow', 'control');
+const variant = await flags.getVariant('checkout-flow'); // 'control' unless a default says otherwise
 const { value } = await flags.getValue('ui-config', { theme: 'light' });
 await flags.refresh();
 ```
 
-Evaluations wait for the first load, so they read from a warm cache. Every call takes an optional `{ context, defaults }` as its last argument.
+Evaluations wait for the first load, so they read from a warm cache. Every call takes an optional `{ context, defaults }` as its last argument. `isEnabled(key, default?)` and `getVariant(key, default?)` take their default from [`defaults`](#defaults) when you name none.
 
 ### Flag types
 
@@ -194,7 +194,31 @@ State, as signals (and observables for `async` pipes):
 | `revision()`                           | Counts successful refreshes                                           |
 | `manager()`, `context()`, `defaults()` | The current flag manager, context, and defaults                       |
 
-When the rules can't be loaded the service settles on your defaults (it doesn't hang), sets `error`, and calls `onError`.
+When the rules can't be loaded the service settles on your defaults (it doesn't hang), sets `error`, and calls `onError`. That's the default named on the read or, for a read that names none, the entry in [`defaults`](#defaults).
+
+## Defaults
+
+A default covers a flag that doesn't exist, or can't be loaded. You can name one on each read, or collect them in `defaults`, on `provideZenmanage` or on a single call or guard:
+
+```ts
+provideZenmanage({
+  environmentToken: 'cli_your_client_key_here',
+  defaults: DefaultsCollection.fromObject({ 'checkout-flow': 'one-page', 'beta-chat': true }),
+});
+```
+
+A default you name on the read always wins, as an inline default does in `@zenmanage/sdk`. A read that names none uses the collection's entry for the key, else `false` or `'control'`. The same value shows while the flags load. A collection passed on the call comes before the provider's.
+
+| Read                                                                    | Default for a missing flag               |
+| ----------------------------------------------------------------------- | ---------------------------------------- |
+| `injectFlag`, `injectConfig`, `getValue`                                | The default you pass, always             |
+| `injectVariant(key)`, `getVariant(key)`, `*zenmanageIfVariant`          | The collection's entry, else `'control'` |
+| `injectVariant(key, 'a')`, `getVariant(key, 'a')`                       | `'a'`                                    |
+| `injectBooleanFlag(key)`, `isEnabled(key)`, `*zenmanageIfFlag`, a guard | The collection's entry, else `false`     |
+| The same, with a default named                                          | The default you named                    |
+| `getFlag(key)`                                                          | The collection's entry, else it throws   |
+
+An entry is read like a flag of its own type: for a variant, an entry that isn't a string reads as `""`, and only a `true` entry turns a boolean read, directive or guard on.
 
 ## Directives
 
@@ -206,13 +230,13 @@ When the rules can't be loaded the service settles on your defaults (it doesn't 
 </section>
 ```
 
-| Input                  | Meaning                                              |
-| ---------------------- | ---------------------------------------------------- |
-| `default: boolean`     | The answer for a flag that doesn't exist             |
-| `else: TemplateRef`    | Rendered when the flag is off (or on, with `invert`) |
-| `loading: TemplateRef` | Rendered until the first value arrives               |
-| `invert: boolean`      | Swap the two branches                                |
-| `context: Context`     | Evaluate for another context                         |
+| Input                  | Meaning                                                                                               |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| `default: boolean`     | The answer for a flag that doesn't exist. Without it, the [`defaults`](#defaults) entry, else `false` |
+| `else: TemplateRef`    | Rendered when the flag is off (or on, with `invert`)                                                  |
+| `loading: TemplateRef` | Rendered until the first value arrives                                                                |
+| `invert: boolean`      | Swap the two branches                                                                                 |
+| `context: Context`     | Evaluate for another context                                                                          |
 
 With no `loading` template nothing renders until the value arrives. A refresh doesn't remount the view unless the answer changes.
 
@@ -223,7 +247,7 @@ With no `loading` template nothing renders until the value arrives. A refresh do
 <ng-template #control><app-classic-checkout /></ng-template>
 ```
 
-`is` takes one variant or an array. `default`, `else`, `loading`, `invert`, and `context` work as above (`default` is a string, `'control'` unless you say otherwise).
+`is` takes one variant or an array. `default`, `else`, `loading`, `invert`, and `context` work as above (`default` is a string. Without it, the [`defaults`](#defaults) entry applies, else `'control'`).
 
 ## Route Guards
 
@@ -249,7 +273,7 @@ export const routes: Routes = [
 ];
 ```
 
-Options: `key`, `defaultValue`, `expectedVariant` (a string or array: match a variant instead of a boolean), `invert`, `redirectTo` (a URL string or `UrlTree`), and `context` / `defaults`. Guards wait for the flags to load.
+Options: `key`, `defaultValue` (without one, the [`defaults`](#defaults) entry applies, else the flag counts as off), `expectedVariant` (a string or array: match a variant instead of a boolean), `invert`, `redirectTo` (a URL string or `UrlTree`), and `context` / `defaults`. Guards wait for the flags to load.
 
 To configure a route from its data instead:
 

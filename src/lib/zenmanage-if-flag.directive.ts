@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { Context } from '@zenmanage/sdk';
-import { injectFlag } from './inject-flag';
+import { injectBooleanFlag } from './inject-flag';
 
 /**
  * Renders its template while a boolean flag is on.
@@ -29,7 +29,7 @@ export class ZenmanageIfFlagDirective {
   private readonly templateRef = inject<TemplateRef<unknown>>(TemplateRef);
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly key = signal('');
-  private readonly defaultValue = signal(false);
+  private readonly defaultValue = signal<boolean | undefined>(undefined);
   private readonly elseTemplate = signal<TemplateRef<unknown> | null>(null);
   private readonly loadingTemplate = signal<TemplateRef<unknown> | null>(null);
   private readonly invert = signal(false);
@@ -67,7 +67,7 @@ export class ZenmanageIfFlagDirective {
   }
 
   constructor() {
-    const flag = injectFlag<boolean>(this.key, this.defaultValue, { context: this.context });
+    const flag = injectBooleanFlag(this.key, this.defaultValue, { context: this.context });
 
     effect(() => {
       let next: TemplateRef<unknown> | null;

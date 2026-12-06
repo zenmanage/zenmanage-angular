@@ -28,7 +28,13 @@ import {
   parseBootstrapPayload,
 } from './bootstrap';
 import { coerceFlagValue } from './coerce';
-import { describeDefaults, mergeDefaults } from './defaults';
+import {
+  describeDefaults,
+  mergeDefaults,
+  readDefault,
+  readGateEntry,
+  readVariantEntry,
+} from './defaults';
 import { registerInternals } from './internal';
 import { ZENMANAGE_CLIENT, ZENMANAGE_OPTIONS, ZENMANAGE_STATE_KEY } from './tokens';
 import type {
@@ -267,21 +273,38 @@ export class ZenmanageFlagsService {
   /**
    * `true` only for a boolean flag that is on. A flag of another type is `false`, whatever
    * `defaultValue` says: the default is for a flag that doesn't exist.
+   *
+   * Without a `defaultValue`, a flag that doesn't exist takes the entry for `key` in the call's
+   * `defaults`, then in the provider's, else `false`. Only a `true` entry turns it on.
    */
   async isEnabled(
     key: string,
-    defaultValue = false,
+    defaultValue?: boolean,
     options?: FlagEvaluationOptions
   ): Promise<boolean> {
-    return (await this.getFlag(key, defaultValue, options)).isEnabled();
+    const { send } = readDefault(defaultValue, this.entryFor(key, options), false, readGateEntry);
+
+    return (await this.getFlag(key, send, options)).isEnabled();
   }
 
+  /**
+   * Without a `defaultVariant`, a flag that doesn't exist takes the entry for `key` in the
+   * call's `defaults`, then in the provider's, else `'control'`. An entry that isn't a string
+   * reads as `""`.
+   */
   async getVariant(
     key: string,
-    defaultVariant = 'control',
+    defaultVariant?: string,
     options?: FlagEvaluationOptions
   ): Promise<string> {
-    return (await this.getFlag(key, defaultVariant, options)).asString();
+    const { shown, send } = readDefault(
+      defaultVariant,
+      this.entryFor(key, options),
+      'control',
+      readVariantEntry
+    );
+
+    return coerceFlagValue(await this.getFlag(key, send, options), shown);
   }
 
   /**
@@ -322,6 +345,12 @@ export class ZenmanageFlagsService {
     return buildBootstrapPayload(flags, {
       context: options.includeContext ? this.currentContext() : undefined,
     });
+  }
+
+  // The entry a read that names no default falls back to: the call's collection comes before
+  // the provider's, which a call's own collection would otherwise replace.
+  private entryFor(key: string, options: FlagEvaluationOptions | undefined): FlagValue | undefined {
+    return options?.defaults?.get(key) ?? this.defaults()?.get(key);
   }
 
   private isReactive(source: unknown): boolean {

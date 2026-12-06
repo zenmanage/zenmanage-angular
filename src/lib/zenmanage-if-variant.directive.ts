@@ -30,7 +30,7 @@ export class ZenmanageIfVariantDirective {
   private readonly viewContainer = inject(ViewContainerRef);
   private readonly key = signal('');
   private readonly expected = signal<string[]>([]);
-  private readonly defaultVariant = signal('control');
+  private readonly defaultVariant = signal<string | undefined>(undefined);
   private readonly elseTemplate = signal<TemplateRef<unknown> | null>(null);
   private readonly loadingTemplate = signal<TemplateRef<unknown> | null>(null);
   private readonly invert = signal(false);

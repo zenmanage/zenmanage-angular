@@ -32,13 +32,15 @@ async function resolveGuardDecision(
   let allowed: boolean;
 
   if (options.expectedVariant) {
-    const variant = await flags.getVariant(options.key, 'control', evaluation);
+    const variant = await flags.getVariant(options.key, undefined, evaluation);
 
     allowed = toArray(options.expectedVariant).includes(variant);
   } else {
-    const flag = await flags.getFlag(options.key, options.defaultValue ?? false, evaluation);
-
-    allowed = flag.isEnabled();
+    // A default named on the guard wins. Without one, the collection's entry applies, else off.
+    allowed =
+      options.defaultValue === undefined || options.defaultValue === null
+        ? await flags.isEnabled(options.key, undefined, evaluation)
+        : (await flags.getFlag(options.key, options.defaultValue, evaluation)).isEnabled();
   }
 
   if (options.invert) {
