@@ -218,6 +218,8 @@ A default you name on the read always wins, as an inline default does in `@zenma
 | The same, with a default named                                          | The default you named                    |
 | `getFlag(key)`                                                          | The collection's entry, else it throws   |
 
+Only the entries you configure count. The values the server hands to the browser through `TransferState` start the page off, but they aren't defaults for other reads.
+
 An entry is read like a flag of its own type: for a variant, an entry that isn't a string reads as `""`, and only a `true` entry turns a boolean read, directive or guard on.
 
 ## Directives

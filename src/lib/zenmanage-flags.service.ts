@@ -150,7 +150,12 @@ export class ZenmanageFlagsService {
     this.isLoading$ = toObservable(this.isLoading);
     this.error$ = toObservable(this.error);
 
-    registerInternals(this, { evaluated: this.evaluated, live, seedManager: this.manager() });
+    registerInternals(this, {
+      evaluated: this.evaluated,
+      live,
+      configuredDefaults: computed(() => readSource(this.options.defaults)),
+      seedManager: this.manager(),
+    });
 
     // The first load. A manager replaced later (a reactive context changed) loads here too.
     void this.ensureLoad(this.manager());
@@ -348,9 +353,11 @@ export class ZenmanageFlagsService {
   }
 
   // The entry a read that names no default falls back to: the call's collection comes before
-  // the provider's, which a call's own collection would otherwise replace.
+  // the provider's, which a call's own collection would otherwise replace. Entries that came
+  // from a bootstrap payload don't count: they are the server's answers for its own reads, and
+  // for the user it rendered for, so another read or another context must not inherit them.
   private entryFor(key: string, options: FlagEvaluationOptions | undefined): FlagValue | undefined {
-    return options?.defaults?.get(key) ?? this.defaults()?.get(key);
+    return options?.defaults?.get(key) ?? readSource(this.options.defaults)?.get(key);
   }
 
   private isReactive(source: unknown): boolean {

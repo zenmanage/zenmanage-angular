@@ -1,11 +1,13 @@
-import { Component, signal } from '@angular/core';
+import { Component, TransferState, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, type Routes } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { DefaultsCollection, type FlagValue } from '@zenmanage/sdk';
+import { Attribute, Context, DefaultsCollection, type FlagValue } from '@zenmanage/sdk';
 import { describe, expect, it } from 'vitest';
+import { buildBootstrapPayload } from '../src/lib/bootstrap';
 import { canActivateFlag } from '../src/lib/guards';
 import { injectBooleanFlag, injectFlag, injectVariant } from '../src/lib/inject-flag';
+import { ZENMANAGE_STATE_KEY } from '../src/lib/tokens';
 import { ZenmanageIfFlagDirective } from '../src/lib/zenmanage-if-flag.directive';
 import { ZenmanageIfVariantDirective } from '../src/lib/zenmanage-if-variant.directive';
 import { flag, installFakeApi } from './fakeApi';
@@ -388,5 +390,96 @@ describe('the route guards', () => {
     const go = await browse();
 
     expect(await go('/legacy')).toBe('/');
+  });
+});
+
+// What the server rendered, for a user whose answers aren't anyone else's defaults.
+function transferred(flags: Record<string, FlagValue>) {
+  return {
+    provide: TransferState,
+    useFactory: () => {
+      const state = new TransferState();
+      state.set(ZENMANAGE_STATE_KEY, buildBootstrapPayload(flags));
+      return state;
+    },
+  };
+}
+
+function user(id: string): Context {
+  const context = Context.single('user', id);
+  context.addAttribute(new Attribute('plan', ['pro']));
+  return context;
+}
+
+describe('the server’s payload is not a defaults collection', () => {
+  const fromServer = { beta: true, mode: 'stepper' };
+
+  it('does not answer a service read that names no default, once the rules are in', async () => {
+    installFakeApi([flag('unrelated', 'x')]);
+    configure({}, [transferred(fromServer)]);
+    const flags = service();
+    await flags.whenReady();
+
+    expect(await flags.isEnabled('beta')).toBe(false);
+    expect(await flags.getVariant('mode')).toBe('control');
+  });
+
+  it('does not answer a read for another context', async () => {
+    installFakeApi([flag('unrelated', 'x')]);
+    configure({}, [transferred(fromServer)]);
+    const flags = service();
+    const other = { context: user('someone-else') };
+
+    expect(await flags.isEnabled('beta', undefined, other)).toBe(false);
+    expect(await flags.getVariant('mode', undefined, other)).toBe('control');
+  });
+
+  it('prefers a configured entry, and still reads it for another context', async () => {
+    installFakeApi([flag('unrelated', 'x')]);
+    configure({ defaults: collection({ beta: false, mode: 'one-page' }) }, [
+      transferred(fromServer),
+    ]);
+    const flags = service();
+    const other = { context: user('someone-else') };
+
+    expect(await flags.isEnabled('beta')).toBe(false);
+    expect(await flags.getVariant('mode')).toBe('one-page');
+    expect(await flags.getVariant('mode', undefined, other)).toBe('one-page');
+  });
+
+  it('stops showing a seeded key the loaded rules do not hold, for the built-in or the configured entry', async () => {
+    installFakeApi([flag('unrelated', 'x')]);
+    const { fixture, result } = mount(
+      () => ({
+        variant: injectVariant('mode'),
+        configured: injectVariant('theme'),
+        gate: injectBooleanFlag('beta'),
+      }),
+      { defaults: collection({ theme: 'plain' }) },
+      [transferred({ ...fromServer, theme: 'dark' })]
+    );
+
+    // Until the rules load, the server's answers are what the page shows.
+    expect(result.variant.variant()).toBe('stepper');
+    expect(result.configured.variant()).toBe('dark');
+    expect(result.gate.value()).toBe(true);
+
+    await until(fixture, () => {
+      expect(result.variant.variant()).toBe('control');
+      expect(result.configured.variant()).toBe('plain');
+      expect(result.gate.value()).toBe(false);
+    });
+  });
+
+  it('gives a read with a context of its own the built-in, not the server’s answer', async () => {
+    installFakeApi([flag('unrelated', 'x')]);
+    const { fixture, result } = mount(
+      () => injectVariant('mode', undefined, { context: user('someone-else') }),
+      {},
+      [transferred(fromServer)]
+    );
+    await untilLoaded(fixture, result);
+
+    expect(result.variant()).toBe('control');
   });
 });

@@ -62,8 +62,8 @@ export function injectFlag<T extends FlagValue>(
 
 /**
  * The read behind `injectFlag` and the shorthands. `fallback` says what shows until the flag has
- * landed and what the SDK is given as its default: for a read that names none, the provider's
- * `defaults` entry for the key.
+ * landed and what the SDK is given as its default: for a read that names none, the
+ * configured `defaults` entry for the key.
  */
 function readFlag<T extends FlagValue>(
   key: MaybeSource<string>,
@@ -216,12 +216,17 @@ export function injectBooleanFlag(
   options: InjectFlagOptions = {}
 ): FlagResult<boolean> {
   assertInInjectionContext(injectBooleanFlag);
-  const { defaults } = inject(ZenmanageFlagsService);
+  const { configuredDefaults } = internalsOf(inject(ZenmanageFlagsService));
 
   return readFlag<boolean>(
     key,
     () =>
-      readDefault(readSource(defaultValue), defaults()?.get(readSource(key)), false, readGateEntry),
+      readDefault(
+        readSource(defaultValue),
+        configuredDefaults()?.get(readSource(key)),
+        false,
+        readGateEntry
+      ),
     options
   );
 }
@@ -236,14 +241,14 @@ export function injectVariant(
   options: InjectFlagOptions = {}
 ): VariantResult {
   assertInInjectionContext(injectVariant);
-  const { defaults } = inject(ZenmanageFlagsService);
+  const { configuredDefaults } = internalsOf(inject(ZenmanageFlagsService));
 
   const result = readFlag<string>(
     key,
     () =>
       readDefault(
         readSource(defaultVariant),
-        defaults()?.get(readSource(key)),
+        configuredDefaults()?.get(readSource(key)),
         'control',
         readVariantEntry
       ),
