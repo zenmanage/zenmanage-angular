@@ -8,6 +8,7 @@ import {
   untracked,
 } from '@angular/core';
 import type { Flag, FlagManager, FlagValue } from '@zenmanage/sdk';
+import { readDefault, readGateEntry, readVariantEntry, type ReadDefault } from './defaults';
 import { internalsOf } from './internal';
 import type {
   FlagResult,
@@ -49,12 +50,33 @@ export function injectFlag<T extends FlagValue>(
 ): FlagResult<WidenFlagValue<T>> {
   assertInInjectionContext(injectFlag);
 
+  return readFlag<T>(
+    key,
+    () => {
+      const named = readSource(defaultValue);
+      return { shown: named, send: named };
+    },
+    options
+  );
+}
+
+/**
+ * The read behind `injectFlag` and the shorthands. `fallback` says what shows until the flag has
+ * landed and what the SDK is given as its default: for a read that names none, the
+ * configured `defaults` entry for the key.
+ */
+function readFlag<T extends FlagValue>(
+  key: MaybeSource<string>,
+  fallback: () => ReadDefault<T>,
+  options: InjectFlagOptions
+): FlagResult<WidenFlagValue<T>> {
   const service = inject(ZenmanageFlagsService);
   const { evaluated, live, seedManager } = internalsOf(service);
   const currentKey = computed(() => readSource(key));
-  const currentDefault = computed(() => readSource(defaultValue), {
+  const currentRead = computed(fallback, {
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
+  const currentDefault = computed(() => currentRead().shown);
   const currentContext = computed(() => readSource(options.context));
   const contextSignature = computed(() => describeContext(currentContext()));
   const resolution = signal<Resolution<WidenFlagValue<T>> | null>(null);
@@ -69,7 +91,8 @@ export function injectFlag<T extends FlagValue>(
     evaluation += 1;
     const current = evaluation;
     const evaluatedKey = currentKey();
-    const fallback = currentDefault();
+    const read = untracked(currentRead);
+    const fallback = read.shown;
     const signature = contextSignature();
     const context = currentContext();
 
@@ -77,7 +100,7 @@ export function injectFlag<T extends FlagValue>(
       // Waits for the service's load, so every consumer reads from the same warm cache instead
       // of each triggering its own rules fetch. If the load failed, the SDK answers with the
       // default and the service's error is surfaced.
-      const { flag, manager } = await service.evaluate(evaluatedKey, fallback, { context });
+      const { flag, manager } = await service.evaluate(evaluatedKey, read.send, { context });
 
       if (current === evaluation && !isDestroyed) {
         const value = coerceFlagValue(flag, fallback);
@@ -166,7 +189,7 @@ export function injectFlag<T extends FlagValue>(
 
   effect(() => {
     currentKey();
-    currentDefault();
+    currentRead();
     contextSignature();
     service.manager();
     service.revision();
@@ -183,22 +206,54 @@ export function injectFlag<T extends FlagValue>(
   };
 }
 
+/**
+ * Reads a boolean flag. A default you name wins. Without one, a flag that doesn't exist takes
+ * the `defaults` entry for the key (only `true` turns it on), else `false`.
+ */
 export function injectBooleanFlag(
   key: MaybeSource<string>,
-  defaultValue: MaybeSource<boolean> = false,
-  options?: InjectFlagOptions
+  defaultValue?: MaybeSource<boolean | undefined>,
+  options: InjectFlagOptions = {}
 ): FlagResult<boolean> {
   assertInInjectionContext(injectBooleanFlag);
-  return injectFlag<boolean>(key, defaultValue, options);
+  const { configuredDefaults } = internalsOf(inject(ZenmanageFlagsService));
+
+  return readFlag<boolean>(
+    key,
+    () =>
+      readDefault(
+        readSource(defaultValue),
+        configuredDefaults()?.get(readSource(key)),
+        false,
+        readGateEntry
+      ),
+    options
+  );
 }
 
+/**
+ * Reads a string flag. A default you name wins. Without one, a flag that doesn't exist takes
+ * the `defaults` entry for the key (one that isn't a string reads as `""`), else `'control'`.
+ */
 export function injectVariant(
   key: MaybeSource<string>,
-  defaultVariant: MaybeSource<string> = 'control',
-  options?: InjectFlagOptions
+  defaultVariant?: MaybeSource<string | undefined>,
+  options: InjectFlagOptions = {}
 ): VariantResult {
   assertInInjectionContext(injectVariant);
-  const result = injectFlag<string>(key, defaultVariant, options);
+  const { configuredDefaults } = internalsOf(inject(ZenmanageFlagsService));
+
+  const result = readFlag<string>(
+    key,
+    () =>
+      readDefault(
+        readSource(defaultVariant),
+        configuredDefaults()?.get(readSource(key)),
+        'control',
+        readVariantEntry
+      ),
+    options
+  );
 
   return {
     key: result.key,

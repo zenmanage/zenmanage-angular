@@ -1,5 +1,5 @@
 import type { Signal } from '@angular/core';
-import type { FlagManager, FlagValue } from '@zenmanage/sdk';
+import type { DefaultsCollection, FlagManager, FlagValue } from '@zenmanage/sdk';
 
 /**
  * Bookkeeping the flag helpers share with the service. Kept out of the service's public type:
@@ -13,6 +13,12 @@ export interface ServiceInternals {
    * value" apart from "the SDK fell back to the default because nothing loaded".
    */
   live: Signal<ReadonlySet<string> | null>;
+  /**
+   * The `defaults` the app configured, without the entries taken from a bootstrap payload. Those
+   * are the server's answers to other reads, so a read that names no default doesn't fall back
+   * to them: the payload only seeds what shows until the rules load.
+   */
+  configuredDefaults: Signal<DefaultsCollection | undefined>;
   /**
    * The manager the bootstrap payload was evaluated for. Once the context or defaults change
    * the service has another one, and the server's values no longer apply to it.
