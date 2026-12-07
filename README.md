@@ -325,7 +325,7 @@ With Angular SSR the server evaluates flags while it renders, waits for them, an
 provideZenmanage({ environmentToken: process.env['ZENMANAGE_SERVER_KEY'] ?? '' });
 ```
 
-For server code that isn't a component (an API route, middleware), use `getFlagValue`, `getServerFlag`, `getServerFlags`, and `getBootstrapPayload`.
+For server code that isn't a component (an API route, middleware), use `getFlagValue`, `getServerFlag`, `getServerFlags`, and `getBootstrapPayload`. Each call gets its own copy of the shared client's manager, with its own context and defaults. The copy shares the client's rules and follows the cache TTL. With `@zenmanage/sdk` 5.1.0 or later the rules are parsed once per cache lifetime; with earlier versions every call reads the cache and parses them again.
 
 ## Examples
 

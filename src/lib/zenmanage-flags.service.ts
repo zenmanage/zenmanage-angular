@@ -397,8 +397,10 @@ export class ZenmanageFlagsService {
     );
   }
 
-  // The manager is copied even without a context or defaults: a manager loads its rules once
-  // and keeps them until the cache TTL passes, so the client's own would be shared by everyone.
+  // The manager is copied even without a context or defaults, so this app's context and defaults
+  // never reach the client's own manager, which other callers of the same client share. With
+  // `@zenmanage/sdk` 5.1.0 or later the copy shares the client's rules, so they are parsed once per
+  // cache lifetime; earlier versions make each copy read the cache and parse the rules itself.
   private buildManager(): FlagManager {
     let manager = this.client
       .flags()

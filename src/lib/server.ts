@@ -13,9 +13,11 @@ import type {
 export { clearServerClients, createServerClient } from './client';
 
 /**
- * A manager for server code outside a component (an API route, middleware). A manager loads its
- * rules once and keeps them until its cache TTL passes, so every call gets a copy that reads the
- * shared client's cache instead of sharing state between requests.
+ * A manager for server code outside a component (an API route, middleware). Every call gets its
+ * own copy of the shared client's manager, so one request's context and defaults never reach
+ * another's. With `@zenmanage/sdk` 5.1.0 or later the copy shares the client's rules and their
+ * expiry, so the rules are parsed once per cache lifetime. Earlier versions make each copy read
+ * the shared cache and parse the rules itself, on every call.
  */
 export function createServerManager(options: ServerFlagsInput): FlagManager {
   const client = createServerClient(options);
