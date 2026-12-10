@@ -166,9 +166,10 @@ function readFlag<T extends FlagValue>(
       return undefined;
     }
 
-    // The SDK answers with no flags, rather than an error, when it can't reach the API, so an
-    // empty list can't be told apart from a failed load and keeps the server's value. For an
-    // environment that really has no flags that is harmless: the server answered from the default.
+    // With `@zenmanage/sdk` before 5.2.0 the SDK answers with no flags, rather than an error, when
+    // it can't reach the API, so an empty list can't be told apart from a failed load and keeps
+    // the server's value. For an environment that really has no flags that is harmless: the server
+    // answered from the default.
     const loaded = live();
     const rulesLoaded = loaded !== null && loaded.size > 0;
     return rulesLoaded && settled() !== null
