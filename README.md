@@ -196,6 +196,8 @@ State, as signals (and observables for `async` pipes):
 
 When the rules can't be loaded the service settles on your defaults (it doesn't hang), sets `error`, and calls `onError` once for that failure. That's the default named on the read or, for a read that names none, the entry in [`defaults`](#defaults). The `error` clears when a later load or `refresh()` succeeds.
 
+Only a failed first load (the preload) sets `isReady()` to `false`. A failed reload after `cacheTtl`, a failed load with `preload` off and a failed `refresh()` set `error` and call `onError` but leave `isReady()` alone: your reads keep serving your defaults or the old rules the SDK still has. A later load that works clears the error and makes a service whose preload failed ready again.
+
 Reporting a failed load needs `@zenmanage/sdk` 5.2.0 or later, because only it can say why a load failed. With an earlier version a load that fails inside the SDK still serves your defaults, but `error` stays `null` and `onError` isn't called.
 
 ## Defaults
