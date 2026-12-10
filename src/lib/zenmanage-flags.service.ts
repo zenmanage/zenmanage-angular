@@ -90,6 +90,8 @@ export class ZenmanageFlagsService {
   private readonly loads = new WeakMap<FlagManager, Promise<void>>();
   private readonly evaluated = new Map<string, FlagValue>();
   private readonly revisionState = signal(0);
+  /** The error `onError` last heard about, so a failure the SDK keeps reporting is reported once. */
+  private lastReported: Error | null = null;
 
   readonly client: Zenmanage = inject(ZENMANAGE_CLIENT);
 
@@ -225,7 +227,7 @@ export class ZenmanageFlagsService {
         this.loadState.update((current) =>
           current?.manager === target ? { ...current, error: resolved } : current
         );
-        this.options.onError?.(resolved);
+        this.report(resolved);
       }
 
       throw resolved;
@@ -420,15 +422,24 @@ export class ZenmanageFlagsService {
     let live = this.lives.get(target);
 
     if (!live) {
-      const record = (keys: Set<string>): void =>
+      const record = (keys: Set<string>, error: Error | null = null): void =>
         this.loadState.update((current) =>
           current?.manager === target && current.live === null
-            ? { ...current, live: keys }
+            ? { ...current, live: keys, error }
             : current
         );
 
       live = target.all().then(
-        (flags) => record(new Set(flags.map((flag) => flag.getKey()))),
+        (flags) => {
+          // The SDK serves defaults rather than throwing when it can't load the rules, and
+          // keeps the reason: without `preload` this is the only place a failure shows up.
+          const failure = this.readLoadError(target);
+          record(new Set(flags.map((flag) => flag.getKey())), failure);
+
+          if (failure) {
+            this.reportOnce(failure);
+          }
+        },
         () => record(new Set())
       );
       this.lives.set(target, live);
@@ -449,6 +460,32 @@ export class ZenmanageFlagsService {
     }
 
     return load;
+  }
+
+  /**
+   * Why the SDK last failed to load the rules, or `null`. The SDK keeps the same error until a
+   * later attempt replaces it or a load succeeds. `getLoadError()` came with `@zenmanage/sdk`
+   * 5.2.0: an earlier version reports nothing, as before.
+   */
+  private readLoadError(manager: FlagManager): Error | null {
+    return typeof manager.getLoadError === 'function' ? manager.getLoadError() : null;
+  }
+
+  /** Tells `onError` about a failure and remembers it. */
+  private report(error: Error): void {
+    this.lastReported = error;
+    this.options.onError?.(error);
+  }
+
+  /**
+   * Tells `onError` about a failure the SDK keeps reporting only the first time. The SDK pauses
+   * after a failed load and shares its error with every manager made from the client, so a new
+   * manager, a re-read or `preload()` inside that pause sees the failure it already reported.
+   */
+  private reportOnce(error: Error): void {
+    if (this.lastReported !== error) {
+      this.report(error);
+    }
   }
 
   private startLoad(target: FlagManager): Promise<void> {
@@ -472,16 +509,23 @@ export class ZenmanageFlagsService {
       .all()
       .then(
         (flags) => {
-          settle({
-            status: 'ready',
-            error: null,
-            live: new Set(flags.map((flag) => flag.getKey())),
-          });
+          const live = new Set(flags.map((flag) => flag.getKey()));
+          // The SDK serves defaults rather than throwing when it can't load the rules, and keeps
+          // the reason, so a failed load is read from the manager (`@zenmanage/sdk` 5.2.0 or later).
+          const failure = this.readLoadError(target);
+
+          if (failure) {
+            settle({ status: 'failed', error: failure, live });
+            this.reportOnce(failure);
+            return;
+          }
+
+          settle({ status: 'ready', error: null, live });
         },
         (loadError: unknown) => {
           const resolved = toError(loadError);
           settle({ status: 'failed', error: resolved, live: new Set() });
-          this.options.onError?.(resolved);
+          this.report(resolved);
         }
       )
       .finally(done);

@@ -128,7 +128,7 @@ provideZenmanage({
 | `context`          | Base context for every evaluation. A signal or function re-evaluates every flag when its content changes. |
 | `defaults`         | Fallback values. A signal or function works here too. See [Defaults](#defaults).                          |
 | `preload`          | Load every flag at startup. Turn it off and the first evaluation loads the rules instead.                 |
-| `onError`          | Called when the rules can't be loaded or refreshed.                                                       |
+| `onError`          | Called once when the rules can't be loaded or refreshed.                                                  |
 | `transferState`    | Transfer the flags the server read to the browser (default: `true`).                                      |
 | `transferContext`  | Also transfer the context. Off by default: it can carry personal data.                                    |
 | `bootstrap`        | A payload to start from instead of `TransferState`; `null` skips it.                                      |
@@ -194,7 +194,9 @@ State, as signals (and observables for `async` pipes):
 | `revision()`                           | Counts successful refreshes                                           |
 | `manager()`, `context()`, `defaults()` | The current flag manager, context, and defaults                       |
 
-When the rules can't be loaded the service settles on your defaults (it doesn't hang), sets `error`, and calls `onError`. That's the default named on the read or, for a read that names none, the entry in [`defaults`](#defaults).
+When the rules can't be loaded the service settles on your defaults (it doesn't hang), sets `error`, and calls `onError` once for that failure. That's the default named on the read or, for a read that names none, the entry in [`defaults`](#defaults). The `error` clears when a later load or `refresh()` succeeds.
+
+Reporting a failed load needs `@zenmanage/sdk` 5.2.0 or later, because only it can say why a load failed. With an earlier version a load that fails inside the SDK still serves your defaults, but `error` stays `null` and `onError` isn't called.
 
 ## Defaults
 
