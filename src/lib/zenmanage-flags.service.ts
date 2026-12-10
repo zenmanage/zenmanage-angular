@@ -213,15 +213,25 @@ export class ZenmanageFlagsService {
         return;
       }
 
+      // A refresh that resolves can still leave a failure behind: a reload the SDK started on its
+      // own can fail while the refresh succeeds elsewhere. The SDK answers, so read what it kept.
+      const failure = this.readLoadError(target);
+
       this.loadState.set({
         manager: target,
         status: 'ready',
-        error: null,
+        error: failure,
         live: new Set(flags.map((flag) => flag.getKey())),
       });
       this.revisionState.update((revision) => revision + 1);
+
+      if (failure) {
+        this.reportOnce(failure);
+      }
     } catch (refreshError) {
-      const resolved = toError(refreshError);
+      // The SDK keeps the failure of a refresh that throws. Using its object, rather than a
+      // wrapper of our own, keeps a later read of the same failure from being reported again.
+      const resolved = this.readLoadError(target) ?? toError(refreshError);
 
       if (target === this.manager()) {
         this.loadState.update((current) =>
@@ -263,7 +273,10 @@ export class ZenmanageFlagsService {
         target = target.withDefaults(options.defaults);
       }
 
-      return { flag: await target.single(key, defaultValue), manager: base };
+      const flag = await target.single(key, defaultValue);
+      await this.reconcileLoadError(base);
+
+      return { flag, manager: base };
     } finally {
       done();
     }
@@ -469,6 +482,61 @@ export class ZenmanageFlagsService {
    */
   private readLoadError(manager: FlagManager): Error | null {
     return typeof manager.getLoadError === 'function' ? manager.getLoadError() : null;
+  }
+
+  /**
+   * Brings `error` in line with what the SDK kept after a read. Any read can start a load: the
+   * first one when `preload` is off, and a reload once `cacheTtl` has passed. A reload that
+   * fails is reported (once, as for the first load) and a later retry that succeeds clears the
+   * error, with no explicit `refresh()`. Only `error` changes for a failure: `isReady` keeps what
+   * the first load decided. Needs `@zenmanage/sdk` 5.2.0; an earlier version leaves `error` alone.
+   */
+  private async reconcileLoadError(target: FlagManager): Promise<void> {
+    const current = this.loadState();
+
+    if (
+      current?.manager !== target ||
+      current.status === 'loading' ||
+      target !== this.manager() ||
+      typeof target.getLoadError !== 'function'
+    ) {
+      return;
+    }
+
+    const failure = this.readLoadError(target);
+
+    if (failure) {
+      if (current.error !== failure) {
+        this.loadState.set({ ...current, error: failure });
+        this.reportOnce(failure);
+      }
+      return;
+    }
+
+    if (current.error === null) {
+      return;
+    }
+
+    // The SDK has no failure any more: a retry succeeded. A first load that failed has no list
+    // of live flags (and isn't ready), so read them from the rules now in memory.
+    const flags = current.status === 'failed' ? await target.all() : null;
+    const latest = this.loadState();
+
+    if (latest?.manager !== target || target !== this.manager() || this.readLoadError(target)) {
+      return;
+    }
+
+    this.loadState.set({
+      manager: target,
+      status: 'ready',
+      error: null,
+      live: flags ? new Set(flags.map((flag) => flag.getKey())) : latest.live,
+    });
+
+    if (flags) {
+      // Consumers served a default while the load had failed: read the flags again.
+      this.revisionState.update((revision) => revision + 1);
+    }
   }
 
   /** Tells `onError` about a failure and remembers it. */

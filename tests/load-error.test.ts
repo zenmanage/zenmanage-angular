@@ -224,3 +224,224 @@ describe('a manager that reports its load error', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 });
+
+describe('a rules load that a later read starts', () => {
+  const RETRY_SECONDS = 31;
+  const TTL_SECONDS = 60;
+
+  function advance(seconds: number): void {
+    vi.setSystemTime(Date.now() + seconds * 1000);
+  }
+
+  function useClock(): void {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-10T12:00:00Z'));
+  }
+
+  it('clears the error when a retry succeeds on a later read, with preload off', async () => {
+    useClock();
+
+    try {
+      const api = installFakeApi([flag('promo', true)]);
+      api.goOffline();
+      const onError = vi.fn();
+      configure({ preload: false, cacheTtl: TTL_SECONDS, onError });
+      const flags = service();
+
+      await expect(flags.isEnabled('promo')).resolves.toBe(false);
+      const failure = flags.error();
+      expect(failure).toBeInstanceOf(Error);
+      expect(onError).toHaveBeenCalledTimes(1);
+
+      // Inside the SDK's pause a read starts no load and reports nothing new
+      await flags.isEnabled('promo');
+      expect(flags.error()).toBe(failure);
+      expect(onError).toHaveBeenCalledTimes(1);
+
+      api.goOnline();
+      advance(RETRY_SECONDS);
+      await expect(flags.isEnabled('promo')).resolves.toBe(true);
+
+      expect(flags.error()).toBeNull();
+      expect(flags.isReady()).toBe(true);
+      expect(onError).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports a reload after cacheTtl that fails, and keeps serving the old rules', async () => {
+    useClock();
+
+    try {
+      const api = installFakeApi([flag('promo', true)]);
+      const onError = vi.fn();
+      configure({ preload: false, cacheTtl: TTL_SECONDS, onError });
+      const flags = service();
+      await expect(flags.isEnabled('promo')).resolves.toBe(true);
+      expect(flags.error()).toBeNull();
+
+      api.goOffline();
+      advance(TTL_SECONDS + 1);
+      await expect(flags.isEnabled('promo')).resolves.toBe(true);
+
+      expect(flags.error()).toBeInstanceOf(Error);
+      expect(flags.isReady()).toBe(true);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith(flags.error());
+
+      await flags.isEnabled('promo');
+      expect(onError).toHaveBeenCalledTimes(1);
+
+      // The next failed attempt is a new failure
+      advance(RETRY_SECONDS);
+      const first = flags.error();
+      await flags.isEnabled('promo');
+      expect(flags.error()).not.toBe(first);
+      expect(onError).toHaveBeenCalledTimes(2);
+
+      api.goOnline();
+      advance(RETRY_SECONDS);
+      await flags.isEnabled('promo');
+      expect(flags.error()).toBeNull();
+      expect(onError).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports a reload after cacheTtl that fails when preload is on, and leaves isReady alone', async () => {
+    useClock();
+
+    try {
+      const api = installFakeApi([flag('promo', true)]);
+      const onError = vi.fn();
+      configure({ cacheTtl: TTL_SECONDS, onError });
+      const flags = service();
+      await flags.whenReady();
+      expect(flags.isReady()).toBe(true);
+
+      api.goOffline();
+      advance(TTL_SECONDS + 1);
+      await expect(flags.isEnabled('promo')).resolves.toBe(true);
+
+      expect(flags.error()).toBeInstanceOf(Error);
+      expect(flags.isReady()).toBe(true);
+      expect(onError).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('recovers from a first load that failed: clears the error, becomes ready and re-reads', async () => {
+    useClock();
+
+    try {
+      const api = installFakeApi([flag('promo', true)]);
+      api.goOffline();
+      const onError = vi.fn();
+      configure({ onError });
+      const flags = service();
+      await flags.whenReady();
+      expect(flags.isReady()).toBe(false);
+      const revision = flags.revision();
+
+      api.goOnline();
+      advance(RETRY_SECONDS);
+      await expect(flags.isEnabled('promo')).resolves.toBe(true);
+
+      expect(flags.error()).toBeNull();
+      expect(flags.isReady()).toBe(true);
+      expect(flags.revision()).toBeGreaterThan(revision);
+      expect(onError).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not clear an error it got from somewhere other than the SDK', async () => {
+    const throwing = {
+      withDefaults: vi.fn(() => throwing),
+      withContext: vi.fn(() => throwing),
+      all: vi.fn(async () => {
+        throw new Error('boom');
+      }),
+      single: vi.fn(async () => flag('x', true) as never),
+    } as unknown as FlagManager;
+    configure({ client: { flags: () => throwing } as never });
+    const flags = service();
+
+    await flags.whenReady();
+    await flags.getFlag('x').catch(() => undefined);
+
+    expect(flags.error()?.message).toBe('boom');
+  });
+});
+
+describe('a refresh()', () => {
+  function client(refresh: () => Promise<void>, readLoadError: () => Error | null) {
+    const manager = {
+      withDefaults: vi.fn(() => manager),
+      withContext: vi.fn(() => manager),
+      all: vi.fn(async () => [] as Flag[]),
+      single: vi.fn(),
+      refreshRules: vi.fn(refresh),
+      getLoadError: vi.fn(readLoadError),
+    } as unknown as FlagManager;
+
+    return { flags: () => manager } as never;
+  }
+
+  it('reports a failure the SDK kept although the refresh resolved, once', async () => {
+    let kept: Error | null = null;
+    const onError = vi.fn();
+    configure({
+      client: client(
+        async () => undefined,
+        () => kept
+      ),
+      onError,
+    });
+    const flags = service();
+    await flags.whenReady();
+    expect(flags.error()).toBeNull();
+
+    kept = new Error('reload failed');
+    await expect(flags.refresh()).resolves.toBeUndefined();
+
+    expect(flags.error()).toBe(kept);
+    expect(flags.isReady()).toBe(true);
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(kept);
+
+    await flags.refresh();
+    expect(onError).toHaveBeenCalledTimes(1);
+
+    kept = null;
+    await flags.refresh();
+    expect(flags.error()).toBeNull();
+  });
+
+  it('uses the error the SDK kept for a refresh that throws a value that is not an Error', async () => {
+    const kept = new Error('plain string');
+    const onError = vi.fn();
+    configure({
+      client: client(
+        async () => {
+          throw 'plain string';
+        },
+        () => kept
+      ),
+      onError,
+    });
+    const flags = service();
+    await flags.whenReady();
+    onError.mockClear();
+
+    await expect(flags.refresh()).rejects.toBe(kept);
+    await flags.getFlag('x').catch(() => undefined);
+
+    expect(flags.error()).toBe(kept);
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
