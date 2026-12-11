@@ -34,6 +34,14 @@ npm run test:smoke
 
 `test:smoke` packs the build, installs it in a copy of `examples/smoke-app` and runs the app's tests there, the way a user's project would. Set `SMOKE_ANGULAR_VERSION` (for example `20` or `latest`) to try another Angular version.
 
+## TypeScript 7
+
+The first half of `npm run type-check` (`tsc` on `src` and `tests`) runs TypeScript 7, installed as the `@typescript/native` dev dependency. Both packages ship a `tsc` binary, so the script calls the native one by path.
+
+Everything else stays on TypeScript 5.x: `ngc` (the examples check and the smoke test), `ng-packagr` and typescript-eslint. TypeScript 7 has no compiler API, and Angular 20 refuses TypeScript 6 (`@angular/compiler-cli` and `ng-packagr` peer range `>=5.8 <6.0`). The package supports Angular 20 to 22, so the compiler can't move until Angular 20 is dropped.
+
+Generate the lockfile with npm 10 (what Node 22 ships). Both npm 10 and npm 11 install from it.
+
 ## Testing Guidelines
 
 - Add tests for all public API changes
