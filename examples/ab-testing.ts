@@ -23,4 +23,4 @@ import { ZenmanageIfVariantDirective, injectVariant } from '@zenmanage/angular';
 export class AbTestingExampleComponent {
   // 'control' is what shows until the variant has loaded, and when it can't be.
   readonly checkout = injectVariant('checkout-flow', 'control');
-}
+};

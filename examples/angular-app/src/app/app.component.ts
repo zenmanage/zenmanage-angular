@@ -33,4 +33,4 @@ import {
 })
 export class AppComponent {
   readonly checkout = injectVariant('checkout-flow');
-}
+};

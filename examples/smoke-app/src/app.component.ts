@@ -81,34 +81,34 @@ export class AppComponent {
   readonly config = injectConfig('ui-config', { theme: 'light', pageSize: 10 });
   readonly beta = injectBooleanFlag('beta-page', false);
   readonly flow = injectVariant('checkout-flow', 'control');
-}
+};
 
 // prettier-ignore
 
 @Component({ template: 'Home page' })
-export class HomePage {}
+export class HomePage {};
 
 // prettier-ignore
 
 @Component({ template: 'Beta page' })
-export class BetaPage {}
+export class BetaPage {};
 
 // prettier-ignore
 
 @Component({ template: 'Checkout page' })
-export class CheckoutPage {}
+export class CheckoutPage {};
 
 // prettier-ignore
 
 @Component({ template: 'Labs page' })
-export class LabsPage {}
+export class LabsPage {};
 
 // prettier-ignore
 
 @Component({ template: 'Lazy page' })
-export class LazyPage {}
+export class LazyPage {};
 
 // prettier-ignore
 
 @Component({ template: 'Not found' })
-export class NotFoundPage {}
+export class NotFoundPage {};
