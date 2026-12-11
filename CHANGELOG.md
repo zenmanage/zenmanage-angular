@@ -1,5 +1,11 @@
 # @zenmanage/angular
 
+## 2.3.2
+
+### Patch Changes
+
+- Updated the development dependency `prettier` (3.10.1 to 3.10.2) and reformatted the example files to match it. These updates don't change what you install or how the SDK behaves.
+
 ## 2.3.1
 
 ### Patch Changes
