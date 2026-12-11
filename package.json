@@ -42,7 +42,7 @@
     "lint:fix": "eslint src tests --fix",
     "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"examples/**/*.ts\" \"*.{md,json,yml,yaml,js}\" \"docs/**/*.md\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"examples/**/*.ts\" \"*.{md,json,yml,yaml,js}\" \"docs/**/*.md\"",
-    "type-check": "tsc --noEmit -p tsconfig.test.json && ngc -p tsconfig.examples.json --noEmit",
+    "type-check": "node node_modules/@typescript/native/bin/tsc --noEmit -p tsconfig.test.json && ngc -p tsconfig.examples.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
@@ -73,6 +73,7 @@
     "@types/node": "^22.12.0",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "@vitest/coverage-v8": "^5.1.2",
     "@zenmanage/sdk": "^5.2.0",
     "eslint": "^10.16.0",
@@ -105,5 +106,8 @@
       "default": "./dist/fesm2022/zenmanage-angular.mjs"
     }
   },
-  "sideEffects": false
+  "sideEffects": false,
+  "overrides": {
+    "@typescript/native": "$@typescript/native"
+  }
 }
