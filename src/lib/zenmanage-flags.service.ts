@@ -147,6 +147,7 @@ export class ZenmanageFlagsService {
     this.isReady = computed(() => !this.preloadEnabled || state()?.status === 'ready');
     this.error = computed(() => state()?.error ?? null);
     const live = computed(() => state()?.live ?? null);
+    const reportsLoadFailure = computed(() => typeof this.manager().getLoadError === 'function');
 
     this.isReady$ = toObservable(this.isReady);
     this.isLoading$ = toObservable(this.isLoading);
@@ -155,6 +156,7 @@ export class ZenmanageFlagsService {
     registerInternals(this, {
       evaluated: this.evaluated,
       live,
+      reportsLoadFailure,
       configuredDefaults: computed(() => readSource(this.options.defaults)),
       seedManager: this.manager(),
     });

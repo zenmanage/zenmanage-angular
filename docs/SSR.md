@@ -6,7 +6,7 @@ How `@zenmanage/angular` works with Angular SSR (`@angular/ssr`, or `renderAppli
 
 1. On the server, `injectFlag` and the directives evaluate flags while Angular renders. Each evaluation holds a `PendingTask`, so the server waits for the flags before it serializes the page, and the HTML carries the real values. This works with and without zone.js.
 2. When the page is serialized, the service writes the flags the page read into `TransferState`, under `ZENMANAGE_STATE_KEY`. They travel in the `ng-state` script tag with the rest of Angular's transferred state.
-3. In the browser, the service reads that payload. The first render matches the server HTML, so there is no flash of the default value. Once the browser's rules load, its own evaluation replaces the server's value. If they never load (a blocked CDN, no network), the server's value stays.
+3. In the browser, the service reads that payload. The first render matches the server HTML, so there is no flash of the default value. Once the browser's rules load, its own evaluation replaces the server's value. This includes rules that load with no flags in them: the default shows then. If they never load, or the load fails (a blocked CDN, no network), the server's value stays. Telling the two apart needs `@zenmanage/sdk` 5.2.0 or later. With an earlier version, rules with no flags also keep the server's value.
 
 Keys:
 

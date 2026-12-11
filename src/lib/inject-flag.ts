@@ -71,7 +71,7 @@ function readFlag<T extends FlagValue>(
   options: InjectFlagOptions
 ): FlagResult<WidenFlagValue<T>> {
   const service = inject(ZenmanageFlagsService);
-  const { evaluated, live, seedManager } = internalsOf(service);
+  const { evaluated, live, reportsLoadFailure, seedManager } = internalsOf(service);
   const currentKey = computed(() => readSource(key));
   const currentRead = computed(fallback, {
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
@@ -149,7 +149,7 @@ function readFlag<T extends FlagValue>(
   // The payload's value for this key, while it's the best answer there is: what the server read,
   // until the browser's rules have loaded and its own evaluation replaces it. Without it the
   // browser would render the default first and swap, which doesn't match the server's HTML. If
-  // the rules never load (`live` is empty), it stays. It applies only to the manager the payload
+  // the rules never load, or a load fails, it stays. It applies only to the manager the payload
   // was evaluated for, and not to a context of this call's own.
   const seed = computed(() => {
     const flags = service.bootstrap?.flags;
@@ -166,12 +166,14 @@ function readFlag<T extends FlagValue>(
       return undefined;
     }
 
-    // With `@zenmanage/sdk` before 5.2.0 the SDK answers with no flags, rather than an error, when
-    // it can't reach the API, so an empty list can't be told apart from a failed load and keeps
-    // the server's value. For an environment that really has no flags that is harmless: the server
-    // answered from the default.
+    // The SDK answers with no flags, rather than an error, when it can't reach the API. From
+    // `@zenmanage/sdk` 5.2.0 it also keeps the reason (`error` is set), so an empty list with no
+    // error is a load that worked on an environment with no flags: the browser shows the
+    // caller's default. An earlier SDK can't say, so there an empty list keeps the server's
+    // value, as does a load that failed.
     const loaded = live();
-    const rulesLoaded = loaded !== null && loaded.size > 0;
+    const rulesLoaded =
+      loaded !== null && (loaded.size > 0 || (reportsLoadFailure() && service.error() === null));
     return rulesLoaded && settled() !== null
       ? undefined
       : coercePayloadValue(flags[seededKey], currentDefault());
