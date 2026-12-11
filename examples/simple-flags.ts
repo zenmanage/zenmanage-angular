@@ -30,4 +30,4 @@ export class SimpleFlagsExampleComponent {
   readonly dashboard = injectBooleanFlag('new-dashboard');
   readonly checkout = injectVariant('checkout-flow');
   readonly maxItems = injectConfig('max-items', 25);
-}
+};
