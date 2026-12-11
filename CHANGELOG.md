@@ -1,5 +1,13 @@
 # @zenmanage/angular
 
+## 2.3.1
+
+### Patch Changes
+
+- 64ba405: On a server-rendered page, a rules load that works and holds no flags now ends the server's value: `injectFlag()` and the helpers built on it show your default, as they do for any other flag the rules don't hold. Before, the browser kept the server's value, because an empty list looked the same as a load that failed. A load that fails still keeps the server's value. This needs `@zenmanage/sdk` 5.2.0 or later: with an earlier version an empty list keeps the server's value, as before.
+
+- Updated the development dependencies `@angular/common`, `@angular/compiler`, `@angular/compiler-cli`, `@angular/core`, `@angular/platform-browser`, `@angular/platform-server` and `@angular/router` (20.3.35 to 20.3.36). The peer dependency ranges don't change. These updates don't change the code or what you install.
+
 ## 2.3.0
 
 ### Minor Changes
