@@ -1,9 +1,11 @@
 import { TransferState } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import type { Flag, FlagManager, FlagValue } from '@zenmanage/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { buildBootstrapPayload } from '../src/lib/bootstrap';
 import { injectBooleanFlag, injectFlag, injectVariant } from '../src/lib/inject-flag';
 import { ZENMANAGE_STATE_KEY } from '../src/lib/tokens';
+import { ZenmanageFlagsService } from '../src/lib/zenmanage-flags.service';
 import { flag, installFakeApi } from './fakeApi';
 import { mount, until } from './helpers';
 
@@ -76,6 +78,51 @@ describe('a server value when the browser’s rules load', () => {
 
     await until(fixture, () => expect(result.value()).toBe(false));
     expect(result.error()).toBeNull();
+  });
+
+  it('keeps showing the default when a refresh fails after the empty load', async () => {
+    const api = installFakeApi([]);
+    const { fixture, result } = mount(() => injectBooleanFlag('beta'), {}, [
+      transferred(fromServer),
+    ]);
+    const flags = TestBed.inject(ZenmanageFlagsService);
+    expect(result.value()).toBe(true);
+    await until(fixture, () => expect(result.value()).toBe(false));
+
+    api.goOffline();
+    await flags.refresh().catch(() => undefined);
+    await until(fixture, () => expect(flags.error()).toBeInstanceOf(Error));
+    fixture.detectChanges();
+
+    expect(result.value()).toBe(false);
+  });
+
+  it('keeps showing the default when a later reload reports a failure', async () => {
+    let failure: Error | null = null;
+    const manager = {
+      withDefaults: vi.fn(() => manager),
+      withContext: vi.fn(() => manager),
+      all: vi.fn(async () => [] as Flag[]),
+      single: vi.fn(async () => null),
+      refreshRules: vi.fn(async () => {
+        failure = new Error('rules unavailable');
+        throw failure;
+      }),
+      getLoadError: vi.fn(() => failure),
+    } as unknown as FlagManager;
+    const { fixture, result } = mount(
+      () => injectBooleanFlag('beta'),
+      { client: { flags: () => manager } as never },
+      [transferred(fromServer)]
+    );
+    const flags = TestBed.inject(ZenmanageFlagsService);
+    await until(fixture, () => expect(result.value()).toBe(false));
+
+    await flags.refresh().catch(() => undefined);
+    fixture.detectChanges();
+
+    expect(flags.error()).toBe(failure);
+    expect(result.value()).toBe(false);
   });
 
   it('keeps the server value when the load failed', async () => {

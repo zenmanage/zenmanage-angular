@@ -14,10 +14,12 @@ export interface ServiceInternals {
    */
   live: Signal<ReadonlySet<string> | null>;
   /**
-   * Whether the current manager can say a load failed (`getLoadError()`, `@zenmanage/sdk` 5.2.0).
-   * Without it an empty `live` can't be told apart from a load that failed.
+   * Whether the current manager's rules have loaded without a failure, as an SDK that reports
+   * failures (`getLoadError()`, 5.2.0) can say. Stays true after a later failed reload: the
+   * rules already in memory keep answering. Without it an empty `live` can't be told apart from
+   * a load that failed.
    */
-  reportsLoadFailure: Signal<boolean>;
+  loadVerified: Signal<boolean>;
   /**
    * The `defaults` the app configured, without the entries taken from a bootstrap payload. Those
    * are the server's answers to other reads, so a read that names no default doesn't fall back

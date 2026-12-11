@@ -87,6 +87,12 @@ export class ZenmanageFlagsService {
   private readonly seedContextSignature: string;
   private readonly lives = new WeakMap<FlagManager, Promise<void>>();
   private readonly loadState = signal<LoadState | null>(null);
+  /**
+   * The manager whose rules have loaded and been reported as working, at least once. Once set it
+   * stays: a later failed reload or refresh keeps serving the rules already in memory, so it
+   * must not bring a server-rendered value back.
+   */
+  private readonly verifiedLoad = signal<FlagManager | null>(null);
   private readonly loads = new WeakMap<FlagManager, Promise<void>>();
   private readonly evaluated = new Map<string, FlagValue>();
   private readonly revisionState = signal(0);
@@ -147,7 +153,7 @@ export class ZenmanageFlagsService {
     this.isReady = computed(() => !this.preloadEnabled || state()?.status === 'ready');
     this.error = computed(() => state()?.error ?? null);
     const live = computed(() => state()?.live ?? null);
-    const reportsLoadFailure = computed(() => typeof this.manager().getLoadError === 'function');
+    const loadVerified = computed(() => this.verifiedLoad() === this.manager());
 
     this.isReady$ = toObservable(this.isReady);
     this.isLoading$ = toObservable(this.isLoading);
@@ -156,7 +162,7 @@ export class ZenmanageFlagsService {
     registerInternals(this, {
       evaluated: this.evaluated,
       live,
-      reportsLoadFailure,
+      loadVerified,
       configuredDefaults: computed(() => readSource(this.options.defaults)),
       seedManager: this.manager(),
     });
@@ -225,6 +231,7 @@ export class ZenmanageFlagsService {
         error: failure,
         live: new Set(flags.map((flag) => flag.getKey())),
       });
+      this.verifyLoad(target, failure);
       this.revisionState.update((revision) => revision + 1);
 
       if (failure) {
@@ -437,12 +444,14 @@ export class ZenmanageFlagsService {
     let live = this.lives.get(target);
 
     if (!live) {
-      const record = (keys: Set<string>, error: Error | null = null): void =>
-        this.loadState.update((current) =>
-          current?.manager === target && current.live === null
-            ? { ...current, live: keys, error }
-            : current
-        );
+      const record = (keys: Set<string>, error: Error | null = null): void => {
+        const current = this.loadState();
+
+        if (current?.manager === target && current.live === null) {
+          this.loadState.set({ ...current, live: keys, error });
+          this.verifyLoad(target, error);
+        }
+      };
 
       live = target.all().then(
         (flags) => {
@@ -534,10 +543,22 @@ export class ZenmanageFlagsService {
       error: null,
       live: flags ? new Set(flags.map((flag) => flag.getKey())) : latest.live,
     });
+    this.verifyLoad(target, null);
 
     if (flags) {
       // Consumers served a default while the load had failed: read the flags again.
       this.revisionState.update((revision) => revision + 1);
+    }
+  }
+
+  /**
+   * Remembers that the rules loaded without a failure. Only an SDK that reports failures
+   * (`getLoadError()`, 5.2.0) can vouch for that, so an earlier one never counts: its empty
+   * list can't be told apart from a failed load.
+   */
+  private verifyLoad(target: FlagManager, failure: Error | null): void {
+    if (failure === null && typeof target.getLoadError === 'function') {
+      this.verifiedLoad.set(target);
     }
   }
 
@@ -572,6 +593,10 @@ export class ZenmanageFlagsService {
       // A newer manager started loading meanwhile: its load is the one that counts.
       if (this.loadState()?.manager === target) {
         this.loadState.set({ manager: target, ...next });
+
+        if (next.status === 'ready') {
+          this.verifyLoad(target, next.error);
+        }
       }
     };
 

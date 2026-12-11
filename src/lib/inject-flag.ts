@@ -71,7 +71,7 @@ function readFlag<T extends FlagValue>(
   options: InjectFlagOptions
 ): FlagResult<WidenFlagValue<T>> {
   const service = inject(ZenmanageFlagsService);
-  const { evaluated, live, reportsLoadFailure, seedManager } = internalsOf(service);
+  const { evaluated, live, loadVerified, seedManager } = internalsOf(service);
   const currentKey = computed(() => readSource(key));
   const currentRead = computed(fallback, {
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
@@ -167,13 +167,12 @@ function readFlag<T extends FlagValue>(
     }
 
     // The SDK answers with no flags, rather than an error, when it can't reach the API. From
-    // `@zenmanage/sdk` 5.2.0 it also keeps the reason (`error` is set), so an empty list with no
-    // error is a load that worked on an environment with no flags: the browser shows the
-    // caller's default. An earlier SDK can't say, so there an empty list keeps the server's
-    // value, as does a load that failed.
+    // `@zenmanage/sdk` 5.2.0 it also keeps the reason (`error` is set), so an empty list from a
+    // load that worked is an environment with no flags: the browser shows the caller's default,
+    // and a later failed reload doesn't bring the server's value back. An earlier SDK can't say,
+    // so there an empty list keeps the server's value, as does a load that failed.
     const loaded = live();
-    const rulesLoaded =
-      loaded !== null && (loaded.size > 0 || (reportsLoadFailure() && service.error() === null));
+    const rulesLoaded = loaded !== null && (loaded.size > 0 || loadVerified());
     return rulesLoaded && settled() !== null
       ? undefined
       : coercePayloadValue(flags[seededKey], currentDefault());
