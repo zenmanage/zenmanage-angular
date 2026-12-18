@@ -9,6 +9,7 @@ import { contextFromBootstrapPayload } from '../src/lib/bootstrap';
 import { injectVariant } from '../src/lib/inject-flag';
 import { provideZenmanage } from '../src/lib/providers';
 import {
+  clearServerClients,
   getBootstrapPayload,
   getFlagValue,
   getServerFlag,
@@ -56,13 +57,19 @@ describe('the server helpers on a hashed rules file', () => {
   });
 
   it('serve the same values as the same rules listing raw identifiers', async () => {
-    stubFile(identifierFlags(raw), undefined);
+    const rawFetch = stubFile(identifierFlags(raw), undefined);
     const fromRaw = await serverRead(Context.single('user', 'alice'));
 
-    // a new configuration, so the rules file is read again
-    stubFile(identifierFlags(digest), marker());
+    // Server clients are shared per configuration and keep their rules, so forget the first one:
+    // otherwise the second read would be served from the raw file the first one cached
+    clearServerClients();
+    const hashedFetch = stubFile(identifierFlags(digest), marker());
     const fromDigests = await serverRead(Context.single('user', 'alice'));
 
+    const rulesLoads = (fetchMock: typeof rawFetch): number =>
+      fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/rules.json')).length;
+    expect(rulesLoads(rawFetch)).toBe(1);
+    expect(rulesLoads(hashedFetch)).toBe(1);
     expect(fromDigests).toEqual(fromRaw);
     expect(fromDigests).toEqual(ALICE);
   });
