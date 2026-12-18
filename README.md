@@ -31,7 +31,7 @@ This package extends [`@zenmanage/sdk`](https://www.npmjs.com/package/@zenmanage
 npm install @zenmanage/angular @zenmanage/sdk
 ```
 
-Requires Node.js 22.12 or newer, Angular 20 or newer (`@angular/core`, `@angular/common`, `@angular/router`), `rxjs` 7.8 or newer, and `@zenmanage/sdk` 4 or 5.
+Requires Node.js 22.12 or newer, Angular 20 or newer (`@angular/core`, `@angular/common`, `@angular/router`), `rxjs` 7.8 or newer, and `@zenmanage/sdk` 5.3.0 or newer.
 
 ## Documentation
 
@@ -309,6 +309,8 @@ currentUser.set(context);
 ```
 
 Every flag on screen re-evaluates for the new user. Setting `undefined` on sign-out means "no context".
+
+The API can list the identifiers that rules and segments target as hashes, so a client key can't be used to read a list of your users' emails or IDs. Pass the identifier as it is, and don't hash it yourself: `@zenmanage/sdk` hashes the context's identifier the same way before it compares, so the rules match as they do without hashing. That holds in the browser and on the server, and for the context the server transfers to the browser with `transferContext`. It needs `@zenmanage/sdk` 5.3.0 or later, which is why this package requires it. Hashing hides the list, not the people on it: the salt travels with the rules, so someone who already has an email or ID can check it against the file, and guessable identifiers (emails, sequential IDs) can be tested offline. Random IDs hold up; don't treat hashed identifiers as confidential.
 
 ### When The API Is Unreachable
 
