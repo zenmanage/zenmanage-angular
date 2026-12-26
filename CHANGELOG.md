@@ -1,5 +1,15 @@
 # @zenmanage/angular
 
+## 2.4.0
+
+### Minor Changes
+
+- Hashed identifiers: the API can now list the identifiers that rules and segments target as hashes. Pass the context's identifier as it is: `@zenmanage/sdk` hashes it the same way before it compares, in the browser, on the server and for the context transferred to the browser. This needs `@zenmanage/sdk` 5.3.0 or later, so the peer range is now `^5.3.0` (it was `^4.0.0 || ^5.0.0`): install `@zenmanage/sdk` 5.3.0 or later with this release.
+
+### Patch Changes
+
+- Updated the development dependencies `@typescript-eslint/parser` and `@typescript-eslint/eslint-plugin` (8.74.0 to 8.76.0) and `eslint-config-prettier` (10.1.9 to 10.2.0), and pinned the GitHub Actions that CI and publishing use by commit SHA. These updates don't change the code or what you install.
+
 ## 2.3.2
 
 ### Patch Changes
