@@ -1,5 +1,11 @@
 # @zenmanage/angular
 
+## 2.5.0
+
+### Minor Changes
+
+- Updated the development dependencies `jsdom` (29.1.1 to 31.3.0), `eslint` (10.16.0 to 10.17.0), `@changesets/cli` (3.1.0 to 3.2.0), `@types/node` (22.20.7 to 22.20.8) and `prettier` (3.10.2 to 3.10.3), and the `changesets/action` action (2.1.2 to 2.2.0) that publishing uses, and reformatted the example files to match prettier. These updates don't change the code or what you install.
+
 ## 2.4.0
 
 ### Minor Changes
