@@ -1,6 +1,6 @@
 # @zenmanage/angular
 
-## [Unreleased]
+## 2.5.1
 
 ### Patch Changes
 
