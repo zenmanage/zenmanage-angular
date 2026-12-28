@@ -46,6 +46,13 @@ import type {
   RuntimeBootstrapOptions,
 } from './types';
 
+/**
+ * Clients whose rules have loaded at least once. `@zenmanage/sdk` keeps loaded rules when a later
+ * load fails, and every manager made from the client shares them, so a new context or new defaults
+ * still has rules to answer from. A list of flags alone can't say so: rules may hold no flags.
+ */
+const clientsWithRules = new WeakSet<Zenmanage>();
+
 interface LoadState {
   manager: FlagManager;
   status: 'loading' | 'ready' | 'failed';
@@ -562,6 +569,7 @@ export class ZenmanageFlagsService {
   private verifyLoad(target: FlagManager, failure: Error | null): void {
     if (failure === null && typeof target.getLoadError === 'function') {
       this.verifiedLoad.set(target);
+      clientsWithRules.add(this.client);
     }
   }
 
@@ -612,7 +620,9 @@ export class ZenmanageFlagsService {
           const failure = this.readLoadError(target);
 
           if (failure) {
-            settle({ status: 'failed', error: failure, live });
+            // With rules from an earlier load the service is ready all the same
+            const hasRules = flags.length > 0 || clientsWithRules.has(this.client);
+            settle({ status: hasRules ? 'ready' : 'failed', error: failure, live });
             this.reportOnce(failure);
             return;
           }

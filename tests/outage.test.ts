@@ -112,4 +112,41 @@ describe('the service in an outage', () => {
     expect(result.checkout.value()).toBe('one-page');
     expect(api.requests).toHaveLength(REQUESTS_PER_FAILED_LOAD);
   });
+
+  it.each([
+    ['hold flags', [flag('checkout', 'one-page')], 'one-page'],
+    ['hold no flags', [], 'fallback'],
+  ])(
+    'stays ready for a new context or new defaults after a failed refresh(), when the rules %s',
+    async (_, listed, value) => {
+      api.setFlags(listed);
+      const { result, flags, ready, change, userId, banner } = mountForUser();
+      await ready();
+      expect(flags.isReady()).toBe(true);
+
+      api.goOffline();
+      await expect(flags.refresh()).rejects.toThrow('fetch failed');
+      const failure = flags.error();
+      expect(failure).toBeInstanceOf(Error);
+
+      for (const apply of [() => userId.set('user-2'), () => banner.set('winter')]) {
+        await change(apply);
+        expect(flags.isReady()).toBe(true);
+        expect(flags.error()).toBe(failure);
+        expect(result.checkout.value()).toBe(value);
+      }
+    }
+  );
+
+  it('stays not ready for a new context or new defaults when no rules ever loaded', async () => {
+    api.goOffline();
+    const { flags, ready, change, userId, banner } = mountForUser();
+    await ready();
+    expect(flags.isReady()).toBe(false);
+
+    await change(() => userId.set('user-2'));
+    expect(flags.isReady()).toBe(false);
+    await change(() => banner.set('winter'));
+    expect(flags.isReady()).toBe(false);
+  });
 });

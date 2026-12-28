@@ -91,4 +91,4 @@ const enabled = await getFlagValue({ environmentToken, key: 'new-checkout', cont
 const payload = await getBootstrapPayload({ environmentToken, context, keys: ['new-checkout'] });
 ```
 
-`getFlagValue` uses its second argument as the default for a flag that doesn't exist or when the API can't be reached.
+`getFlagValue` uses its second argument as the default for a flag that doesn't exist or when no rules have loaded because the API can't be reached. Once rules have loaded, it keeps returning the values from those rules, also after a failed refresh.
