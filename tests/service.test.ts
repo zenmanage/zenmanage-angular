@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Attribute, Context, DefaultsCollection, type FlagManager } from '@zenmanage/sdk';
+import { Attribute, Context, DefaultsCollection, FlagManager } from '@zenmanage/sdk';
 import { firstValueFrom } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { PACKAGE_VERSION } from '../src/lib/identity';
@@ -145,7 +145,7 @@ describe('ZenmanageFlagsService', () => {
     configure();
     const flags = service();
     await flags.whenReady();
-    const all = vi.spyOn(flags.manager(), 'all');
+    const all = vi.spyOn(FlagManager.prototype, 'all');
 
     await flags.preload();
 

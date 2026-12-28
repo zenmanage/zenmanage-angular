@@ -36,6 +36,7 @@ import {
   readVariantEntry,
 } from './defaults';
 import { registerInternals } from './internal';
+import { loadedFlags } from './loaded-flags';
 import { ZENMANAGE_CLIENT, ZENMANAGE_OPTIONS, ZENMANAGE_STATE_KEY } from './tokens';
 import type {
   BootstrapPayload,
@@ -49,7 +50,10 @@ interface LoadState {
   manager: FlagManager;
   status: 'loading' | 'ready' | 'failed';
   error: Error | null;
-  /** The flags the loaded rules contain; `null` until they have loaded. */
+  /**
+   * The flags the loaded rules contain; `null` until they have loaded. Never a default the SDK
+   * served because they couldn't load (see `loadedFlags`).
+   */
   live: ReadonlySet<string> | null;
 }
 
@@ -214,7 +218,7 @@ export class ZenmanageFlagsService {
 
     try {
       await target.refreshRules();
-      const flags = await target.all();
+      const flags = await loadedFlags(target);
 
       // The context changed while this ran: the new manager's own load is the one that counts.
       if (target !== this.manager()) {
@@ -359,9 +363,9 @@ export class ZenmanageFlagsService {
 
     if (options.keys) {
       const wanted = new Set(options.keys);
-      const all = await target.all();
+      const loaded = await loadedFlags(target);
       flags = Object.fromEntries(
-        all
+        loaded
           .filter((flag) => wanted.has(flag.getKey()))
           .map((flag) => [flag.getKey(), flag.getValue()])
       );
@@ -453,7 +457,7 @@ export class ZenmanageFlagsService {
         }
       };
 
-      live = target.all().then(
+      live = loadedFlags(target).then(
         (flags) => {
           // The SDK serves defaults rather than throwing when it can't load the rules, and
           // keeps the reason: without `preload` this is the only place a failure shows up.
@@ -530,7 +534,7 @@ export class ZenmanageFlagsService {
 
     // The SDK has no failure any more: a retry succeeded. A first load that failed has no list
     // of live flags (and isn't ready), so read them from the rules now in memory.
-    const flags = current.status === 'failed' ? await target.all() : null;
+    const flags = current.status === 'failed' ? await loadedFlags(target) : null;
     const latest = this.loadState();
 
     if (latest?.manager !== target || target !== this.manager() || this.readLoadError(target)) {
@@ -600,8 +604,7 @@ export class ZenmanageFlagsService {
       }
     };
 
-    return target
-      .all()
+    return loadedFlags(target)
       .then(
         (flags) => {
           const live = new Set(flags.map((flag) => flag.getKey()));
