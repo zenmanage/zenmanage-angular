@@ -1,14 +1,13 @@
 import { TransferState } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DefaultsCollection, Zenmanage, type FlagValue } from '@zenmanage/sdk';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildBootstrapPayload } from '../src/lib/bootstrap';
 import { injectBooleanFlag, injectConfig, injectFlag, injectVariant } from '../src/lib/inject-flag';
 import { ZENMANAGE_STATE_KEY } from '../src/lib/tokens';
 import type { ZenmanageAngularOptions } from '../src/lib/types';
 import { ZenmanageFlagsService } from '../src/lib/zenmanage-flags.service';
 import { flag, installFakeApi } from './fakeApi';
-import { serveDefaultsFromAll } from './fixedSdk';
 import { CLIENT_KEY, mount, until, type Mounted } from './helpers';
 
 /**
@@ -65,8 +64,6 @@ async function failed({ fixture, result }: Mounted<Reads>): Promise<void> {
 }
 
 describe('a server value when the SDK answers a failed load with defaults', () => {
-  beforeEach(serveDefaultsFromAll);
-
   it.each([
     ['with preload', {}],
     ['with preload off', { preload: false }],
@@ -160,7 +157,6 @@ describe('a server value when the SDK answers a failed load with defaults', () =
 
 describe('getBootstrapPayload() of the service when the SDK answers a failed load with defaults', () => {
   it('holds only what the page showed, and no defaults for the flags it is limited to', async () => {
-    serveDefaultsFromAll();
     installFakeApi([flag('limit', 7)]).goOffline();
     const { fixture, result } = mount(() => injectFlag('limit', 3), {
       defaults: DefaultsCollection.fromObject({ limit: 5, extra: 'x' }),

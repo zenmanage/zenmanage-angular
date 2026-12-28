@@ -426,9 +426,8 @@ export class ZenmanageFlagsService {
   }
 
   // The manager is copied even without a context or defaults, so this app's context and defaults
-  // never reach the client's own manager, which other callers of the same client share. With
-  // `@zenmanage/sdk` 5.1.0 or later the copy shares the client's rules, so they are parsed once per
-  // cache lifetime; earlier versions make each copy read the cache and parse the rules itself.
+  // never reach the client's own manager, which other callers of the same client share. The copy
+  // shares the client's rules, their expiry and the wait after a failed load.
   private buildManager(): FlagManager {
     let manager = this.client
       .flags()
@@ -492,8 +491,8 @@ export class ZenmanageFlagsService {
 
   /**
    * Why the SDK last failed to load the rules, or `null`. The SDK keeps the same error until a
-   * later attempt replaces it or a load succeeds. `getLoadError()` came with `@zenmanage/sdk`
-   * 5.2.0: an earlier version reports nothing, as before.
+   * later attempt replaces it or a load succeeds. A mock manager in an app's tests may have no
+   * `getLoadError()`: then nothing is reported.
    */
   private readLoadError(manager: FlagManager): Error | null {
     return typeof manager.getLoadError === 'function' ? manager.getLoadError() : null;
@@ -504,7 +503,7 @@ export class ZenmanageFlagsService {
    * first one when `preload` is off, and a reload once `cacheTtl` has passed. A reload that
    * fails is reported (once, as for the first load) and a later retry that succeeds clears the
    * error, with no explicit `refresh()`. Only `error` changes for a failure: `isReady` keeps what
-   * the first load decided. Needs `@zenmanage/sdk` 5.2.0; an earlier version leaves `error` alone.
+   * the first load decided. A mock manager without `getLoadError()` leaves `error` alone.
    */
   private async reconcileLoadError(target: FlagManager): Promise<void> {
     const current = this.loadState();
@@ -556,9 +555,9 @@ export class ZenmanageFlagsService {
   }
 
   /**
-   * Remembers that the rules loaded without a failure. Only an SDK that reports failures
-   * (`getLoadError()`, 5.2.0) can vouch for that, so an earlier one never counts: its empty
-   * list can't be told apart from a failed load.
+   * Remembers that the rules loaded without a failure. Only a manager with `getLoadError()` can
+   * vouch for that, so a mock without it never counts: its empty list can't be told apart from a
+   * failed load.
    */
   private verifyLoad(target: FlagManager, failure: Error | null): void {
     if (failure === null && typeof target.getLoadError === 'function') {
@@ -609,7 +608,7 @@ export class ZenmanageFlagsService {
         (flags) => {
           const live = new Set(flags.map((flag) => flag.getKey()));
           // The SDK serves defaults rather than throwing when it can't load the rules, and keeps
-          // the reason, so a failed load is read from the manager (`@zenmanage/sdk` 5.2.0 or later).
+          // the reason, so a failed load is read from the manager.
           const failure = this.readLoadError(target);
 
           if (failure) {

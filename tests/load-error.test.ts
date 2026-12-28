@@ -8,7 +8,7 @@ import { configure, mount, service, untilLoaded } from './helpers';
 
 /**
  * `@zenmanage/sdk` serves defaults rather than throwing when it can't load the rules, and keeps
- * the reason in `getLoadError()` (5.2.0). The service reads it after every load, so a failed load
+ * the reason in `getLoadError()`. The service reads it after every load, so a failed load
  * shows as `error` and reaches `onError` once, and the defaults are still served.
  */
 
@@ -211,7 +211,7 @@ describe('a manager that reports its load error', () => {
     expect(flags.error()?.message).toBe('down again');
   });
 
-  it('reports nothing from an SDK that predates getLoadError()', async () => {
+  it('reports nothing from a mock manager that has no getLoadError()', async () => {
     const onError = vi.fn();
     const { client: fake } = client(undefined);
     configure({ client: fake, onError });
