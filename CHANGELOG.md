@@ -1,6 +1,6 @@
 # @zenmanage/angular
 
-## [Unreleased]
+## 2.6.0
 
 ### Minor Changes
 
