@@ -313,6 +313,18 @@ describe('ZenmanageFlagsService', () => {
       expect(payload.context).toBeUndefined();
     });
 
+    it('reports no usage for the keys asked for, and still reports a read', async () => {
+      const api = installFakeApi([flag('a', true), flag('b', 'x')]);
+      configure({ enableUsageReporting: true });
+      const flags = service();
+
+      await flags.getBootstrapPayload({ keys: ['a', 'b'] });
+      expect(api.usageReports()).toEqual([]);
+
+      await flags.isEnabled('a');
+      expect(api.usageReports()).toHaveLength(1);
+    });
+
     it('defaults to what was read, and includes the context only when asked', async () => {
       installFakeApi([flag('a', true), flag('b', 'x')]);
       configure({ context: user('a', 'pro') });

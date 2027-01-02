@@ -20,13 +20,28 @@ function isFlagValue(value: unknown): value is FlagValue {
   );
 }
 
+/** The part of a flag `peekValue` reads. `peekValue()` is in `@zenmanage/sdk` 5.5.0 and later. */
+interface PeekableFlag {
+  getValue(): FlagValue;
+  peekValue?: () => FlagValue;
+}
+
+/**
+ * Reads a flag's value without counting it as used. From `@zenmanage/sdk` 5.5.0 the first
+ * `getValue()` on a flag from `all()` reports usage, and packing a payload isn't a use: the
+ * page may never read the flag. Earlier versions report nothing there.
+ */
+export function peekValue(flag: PeekableFlag): FlagValue {
+  return flag.peekValue ? flag.peekValue() : flag.getValue();
+}
+
 /** Builds the payload the server hands to the browser. Accepts flags or a `{ key: value }` record. */
 export function buildBootstrapPayload(
   flags: Flag[] | Record<string, FlagValue>,
   options: BuildBootstrapPayloadOptions = {}
 ): BootstrapPayload {
   const values = Array.isArray(flags)
-    ? Object.fromEntries(flags.map((flag) => [flag.getKey(), flag.getValue()]))
+    ? Object.fromEntries(flags.map((flag) => [flag.getKey(), peekValue(flag)]))
     : flags;
 
   return {
